@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="io.layerscan.sample.groupware.attach.AttachmentMapper">
+
+    <select id="selectAttachment" resultType="io.layerscan.sample.groupware.attach.AttachmentVO">
+        SELECT ATTACH_NO, BOARD_NO, ORIGINAL_NAME, STORED_NAME, CONTENT_TYPE, FILE_SIZE,
+               FILE_TYPE, CHECKSUM, LINE_COUNT
+          FROM TB_ATTACH
+         WHERE ATTACH_NO = #{attachNo}
+    </select>
+
+    <update id="updateMetadata" parameterType="io.layerscan.sample.groupware.attach.AttachmentVO">
+        UPDATE TB_ATTACH
+           SET FILE_TYPE = #{fileType},
+               CHECKSUM = #{checksum},
+               LINE_COUNT = #{lineCount}
+         WHERE ATTACH_NO = #{attachNo}
+    </update>
+
+</mapper>

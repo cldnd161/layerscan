@@ -1,0 +1,46 @@
+# vuln-groupware 로컬 실행 환경 — 의도적으로 취약한 앱이므로 모든 포트를 127.0.0.1에만 연다.
+# 사전 준비: layerscan 루트에서 gradlew.bat -p samples\vuln-groupware\module-a-mvc build
+services:
+  db:
+    image: mysql:8.0.39
+    environment:
+      MYSQL_DATABASE: groupware
+      MYSQL_USER: groupware
+      MYSQL_PASSWORD: groupware
+      MYSQL_ROOT_PASSWORD: groupware-root
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ugroupware", "-pgroupware"]
+      interval: 5s
+      retries: 20
+
+  app:
+    image: tomcat:9.0.93-jdk21-temurin-jammy
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - ./module-a-mvc/build/libs/groupware.war:/usr/local/tomcat/webapps/groupware.war:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  nginx-legacy:
+    image: nginx:1.26.2
+    depends_on:
+      - app
+    volumes:
+      - ./deploy/legacy/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/legacy/static:/usr/share/nginx/html/static:ro
+    ports:
+      - "127.0.0.1:8081:80"
+
+  nginx-hardened:
+    image: nginx:1.26.2
+    depends_on:
+      - app
+    volumes:
+      - ./deploy/hardened/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/hardened/static:/usr/share/nginx/html/static:ro
+    ports:
+      - "127.0.0.1:8082:80"

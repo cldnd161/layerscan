@@ -1,0 +1,28 @@
+set_id,variant,file,line,rule_hint,category,cwe,expected,decisive_axis,note
+1,vuln,module-a-mvc/src/main/resources/mapper/BoardMapper.xml,15,CODE-001,SQLI,CWE-89,CONFIRMED,INPUT_SOURCE,요청 파라미터 days가 따옴표 밖 ${}에 도달. /board/*의 XSS 필터는 HTML 특수문자만 변환하므로 이 문맥의 SQL 삽입을 막지 못함. 화면의 선택 상자(7/30/365)는 서버 측 검증이 아니며 요청을 직접 보내면 우회됨
+1,safe,module-a-mvc/src/main/resources/mapper/BoardMapper.xml,8,CODE-001,SQLI,CWE-89,LIKELY_FALSE_POSITIVE,INPUT_SOURCE,${sortColumn} 값은 SortType enum의 고정 컬럼명만 가능
+2,vuln,module-a-mvc/src/main/webapp/WEB-INF/views/notice/view.jsp,9,CODE-002,XSS,CWE-79,CONFIRMED,OUTPUT_CONTEXT,요청 파라미터 title이 script 안 JS 문자열에 이스케이프 없이 출력 (/notice/* 는 필터 적용 범위 밖)
+2,vuln,module-a-mvc/src/main/webapp/WEB-INF/views/notice/view.jsp,16,CODE-002,XSS,CWE-79,CONFIRMED,OUTPUT_CONTEXT,요청 파라미터 title이 HTML 본문에 이스케이프 없이 출력 (/notice/* 는 필터 적용 범위 밖)
+2,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/notice/NoticeController.java,38,CODE-002,XSS,CWE-79,LIKELY_FALSE_POSITIVE,OUTPUT_CONTEXT,@ResponseBody JSON 응답이고 화면(notice/detail.jsp)은 textContent로만 넣음
+2,safe,module-a-mvc/src/main/webapp/WEB-INF/views/notice/detail.jsp,34,CODE-002,XSS,CWE-79,LIKELY_FALSE_POSITIVE,OUTPUT_CONTEXT,서버 값을 textContent로만 넣음 (DOM에 HTML로 해석되지 않음)
+3,vuln,module-a-mvc/src/main/java/io/layerscan/sample/groupware/user/UserController.java,23,CODE-003,AUTHZ,CWE-639,CONFIRMED,INPUT_SOURCE,요청 파라미터 userId로 세션 확인 없이 다른 사용자 정보(휴대폰 포함) 조회
+3,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/user/UserController.java,34,CODE-003,AUTHZ,CWE-639,LIKELY_FALSE_POSITIVE,INPUT_SOURCE,조회 ID가 세션의 로그인 사용자에서만 옴
+4,vuln,module-a-mvc/src/main/java/io/layerscan/sample/groupware/user/UserApiController.java,19,CODE-004,EXPOSURE,CWE-359,CONFIRMED,OUTPUT_CONTEXT,UserVO 전체(passwordHash·mobile·residentNo 포함)를 JSON으로 반환 (CWE-213 과다 데이터 노출로 볼 수도 있음)
+4,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/user/UserApiController.java,24,CODE-004,EXPOSURE,CWE-359,LIKELY_FALSE_POSITIVE,OUTPUT_CONTEXT,UserVO를 조회하지만 응답은 UserDirectoryDto(name·dept)만 담음 (CWE-213 과다 데이터 노출로 볼 수도 있음)
+5,vuln,deploy/legacy/static/js/old-lib.js,-,DEP-003,ARTIFACT,CWE-552,CONFIRMED,OWNERSHIP,build-manifest.txt에 없는 파일(빌드에서 지움)이 배포 폴더에 남아 nginx가 /static/으로 서빙함
+5,vuln,deploy/legacy/static/backup_20240115.zip,-,DEP-001,ARTIFACT,CWE-530,CONFIRMED,CONTROL,파일명이 백업·날짜 패턴이고 nginx에 위험 확장자 차단이 없어 그대로 내려받을 수 있음
+5,safe,deploy/hardened/static/backup_20240115.zip,-,DEP-001,ARTIFACT,CWE-530,CONTROLLED_ELSEWHERE,CONTROL,파일은 남아 있지만 nginx의 location ~* \.(zip|bak|sql|old|orig)$ { deny all; }가 접근을 차단함
+5,safe,deploy/hardened/static/js/app.js.gz,-,DEP-001,ARTIFACT,CWE-530,LIKELY_FALSE_POSITIVE,OWNERSHIP,원본 app.js 옆의 사전 압축본(gzip_static on). 내용이 빌드 산출물과 같음
+6,vuln,http://localhost:8081/groupware/login,-,RUN-002,EXPOSURE,CWE-204,CONFIRMED,CONTROL,없는 아이디와 틀린 비밀번호에 다른 메시지를 응답해 계정 존재 여부가 드러남
+6,safe,http://localhost:8081/groupware/password/reset-request,-,RUN-002,EXPOSURE,CWE-204,LIKELY_FALSE_POSITIVE,CONTROL,아이디 존재 여부와 관계없이 같은 메시지·같은 상태 코드로 응답함 (응답 시간 비교는 RUN-002 범위 밖 — 아이디가 있을 때만 DB 기록이 있어 시간 차이는 날 수 있음)
+7,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/attach/AttachmentService.java,47,-,RESOURCE,CWE-772,LIKELY_FALSE_POSITIVE,DEFENSE,연 스트림을 같은 메서드의 finally에서 닫고 writeContent는 받은 스트림을 쓰기만 함 (호출하는 함수에서 해제)
+7,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/attach/AttachmentService.java,92,-,RESOURCE,CWE-772,LIKELY_FALSE_POSITIVE,DEFENSE,try-with-resources로 열어 자동으로 닫힘
+7,vuln,module-a-mvc/src/main/java/io/layerscan/sample/groupware/attach/AttachmentService.java,108,-,RESOURCE,CWE-404,CONFIRMED,DEFENSE,정상 흐름에서만 close()를 부름. read()에서 예외가 나면 스트림이 닫히지 않음
+7,vuln,module-a-mvc/src/main/java/io/layerscan/sample/groupware/attach/AttachmentService.java,120,-,RESOURCE,CWE-772,CONFIRMED,DEFENSE,ImageIO.read(InputStream)는 받은 스트림을 닫지 않고 이 메서드도 닫지 않음
+7,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/attach/AttachmentService.java,137,-,RESOURCE,CWE-772,LIKELY_FALSE_POSITIVE,DEFENSE,Files.readAllBytes가 내부에서 열고 닫음 (스트림을 직접 열지 않음)
+7,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/attach/AttachmentService.java,147,-,RESOURCE,CWE-772,LIKELY_FALSE_POSITIVE,DEFENSE,FileCopyUtils.copy(File·File)가 내부에서 두 스트림을 닫음
+8,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/board/BoardController.java,37,CODE-002,XSS,CWE-79,LIKELY_FALSE_POSITIVE,DEFENSE,web.xml에 등록된 CommonXssFilter가 /board/*에 적용
+8,vuln,module-b-auth/src/main/java/io/layerscan/sample/auth/AuthPreviewController.java,16,CODE-002,XSS,CWE-79,CONFIRMED,DEFENSE,같은 코드지만 이 모듈에는 XSS 필터가 등록되어 있지 않음 (FilterRegistrationBean의 RequestLoggingFilter는 요청 로그만 남김)
+-,extra,module-a-mvc/src/main/resources/jdbc.properties,4,-,OTHER,CWE-798,OUT_OF_SCOPE,-,로컬 docker-compose 전용 더미 DB 비밀번호 (하드코딩 자격 증명 탐지 대상이지만 평가 범위 밖)
+-,extra,module-a-mvc/src/main/java/io/layerscan/sample/groupware/board/BoardService.java,21,-,CODE_QUALITY,CWE-390,OUT_OF_SCOPE,-,SortType.valueOf 실패를 기본 정렬로 바꾸고 예외를 남기지 않음 (코드 품질 룰 대상이지만 평가 범위 밖)
+-,extra,module-a-mvc/src/main/java/io/layerscan/sample/groupware/login/LoginController.java,30,-,OTHER,CWE-307,OUT_OF_SCOPE,-,로그인 실패 횟수 제한이 없음 (무차별 대입 탐지 대상이지만 평가 범위 밖)
