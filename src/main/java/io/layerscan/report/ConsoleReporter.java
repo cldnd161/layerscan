@@ -1,0 +1,82 @@
+package io.layerscan.report;
+
+import io.layerscan.model.Alert;
+import io.layerscan.model.Disposition;
+import io.layerscan.model.Evidence;
+import io.layerscan.model.Judgment;
+import io.layerscan.model.TraceStep;
+
+import java.io.PrintStream;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/** 판단 결과를 콘솔에 사람이 읽을 형태로 출력한다. */
+public final class ConsoleReporter {
+
+    public void report(List<Judgment> judgments, PrintStream out) {
+        for (Judgment judgment : judgments) {
+            out.print(format(judgment));
+            out.println();
+        }
+        out.println(summary(judgments));
+    }
+
+    /** 판단 하나를 여러 줄 문자열로 만든다. 줄 끝은 '\n'으로 통일한다. */
+    String format(Judgment judgment) {
+        Alert alert = judgment.alert();
+        StringBuilder sb = new StringBuilder();
+        sb.append('[').append(judgment.disposition()).append(" / ").append(judgment.confidence()).append("] ")
+                .append(alert.category());
+        if (alert.cwe() != null) {
+            sb.append(' ').append(alert.cwe());
+        }
+        sb.append("  ").append(alert.location().display());
+        if (alert.module() != null) {
+            sb.append("  [모듈: ").append(alert.module()).append(']');
+        }
+        sb.append('\n');
+        sb.append("  경고: ").append(alert.id()).append(" (").append(alert.source()).append(") ")
+                .append(alert.message()).append('\n');
+        sb.append("  처분: ").append(judgment.disposition().label()).append('\n');
+        if (judgment.policyId() != null) {
+            sb.append("  정책: ").append(judgment.policyId()).append('\n');
+        }
+
+        List<Evidence> evidences = judgment.evidences();
+        if (evidences.isEmpty()) {
+            sb.append("  근거: 없음\n");
+        } else {
+            sb.append("  근거 (").append(evidences.size()).append("):\n");
+            for (Evidence evidence : evidences) {
+                sb.append("    - ").append(evidence.axis().label())
+                        .append(" | ").append(evidence.effect().label())
+                        .append(" | ").append(evidence.strength().label())
+                        .append(" | ").append(evidence.scope().label())
+                        .append(": ").append(evidence.summary())
+                        .append("  @ ").append(evidence.location().display()).append('\n');
+                for (TraceStep step : evidence.trace()) {
+                    sb.append("        → ").append(step.location().display())
+                            .append("  ").append(step.note()).append('\n');
+                }
+            }
+        }
+        sb.append("  소명 초안: ").append(judgment.rationale()).append('\n');
+        return sb.toString();
+    }
+
+    /** 예: "경고 3건 — CONFIRMED 1, NEEDS_REVIEW 2" */
+    String summary(List<Judgment> judgments) {
+        Map<Disposition, Integer> counts = new EnumMap<>(Disposition.class);
+        for (Judgment judgment : judgments) {
+            counts.merge(judgment.disposition(), 1, Integer::sum);
+        }
+        StringBuilder sb = new StringBuilder("경고 ").append(judgments.size()).append("건");
+        String sep = " — ";
+        for (Map.Entry<Disposition, Integer> entry : counts.entrySet()) {
+            sb.append(sep).append(entry.getKey()).append(' ').append(entry.getValue());
+            sep = ", ";
+        }
+        return sb.toString();
+    }
+}
