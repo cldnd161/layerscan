@@ -24,6 +24,9 @@ class TriageEngineTest {
     private static final Location UTIL = new FileLocation("samples/vuln-groupware/Util.java", 7);
     private static final Alert ALERT = new Alert("CODE-001-1", "builtin:CODE-001", Category.SQLI, "CWE-89",
             MAPPER, "MyBatis ${} 사용", null);
+    /** 규칙표가 없는 유형. P2-1부터 SQLI에는 규칙표가 있어 "규칙 없음" 확인은 이 경고로 한다. */
+    private static final Alert NO_RULE_ALERT = new Alert("ext-0", "sarif:semgrep", Category.OTHER, null,
+            MAPPER, "알 수 없는 규칙", null);
 
     private final TriageEngine engine = new TriageEngine();
 
@@ -43,7 +46,7 @@ class TriageEngineTest {
         Evidence whitelist = new Evidence(Axis.INPUT_SOURCE, Effect.LOWERS, Strength.STRONG,
                 "${sortColumn} 값이 enum 화이트리스트로만 매핑됨", MAPPER, ContextScope.FILE, List.of());
 
-        Judgment judgment = engine.triage(ALERT, List.of(whitelist));
+        Judgment judgment = engine.triage(NO_RULE_ALERT, List.of(whitelist));
 
         assertThat(judgment.disposition()).isEqualTo(Disposition.NEEDS_REVIEW);
         assertThat(judgment.confidence()).isEqualTo(Confidence.LOW);
@@ -55,10 +58,22 @@ class TriageEngineTest {
         Evidence reached = new Evidence(Axis.INPUT_SOURCE, Effect.RAISES, Strength.STRONG,
                 "요청 파라미터 keyword가 ${keyword}에 도달", MAPPER, ContextScope.LINE, List.of());
 
-        Judgment judgment = engine.triage(ALERT, List.of(reached));
+        Judgment judgment = engine.triage(NO_RULE_ALERT, List.of(reached));
 
         assertThat(judgment.disposition()).isEqualTo(Disposition.NEEDS_REVIEW);
-        assertThat(judgment.rationale()).contains("SQLI").contains("규칙");
+        assertThat(judgment.rationale()).contains("OTHER").contains("규칙");
+    }
+
+    @Test
+    void SQLI_경고는_SQLI_규칙표로_판정한다() {
+        Evidence reached = new Evidence(Axis.INPUT_SOURCE, Effect.RAISES, Strength.STRONG,
+                "요청 파라미터 keyword가 가공 없이 ${keyword}에 도달", MAPPER, ContextScope.CALLERS, List.of());
+
+        Judgment judgment = engine.triage(ALERT, List.of(reached));
+
+        assertThat(judgment.disposition()).isEqualTo(Disposition.CONFIRMED);
+        assertThat(judgment.confidence()).isEqualTo(Confidence.MEDIUM);
+        assertThat(judgment.policyId()).isNull();
     }
 
     @Test

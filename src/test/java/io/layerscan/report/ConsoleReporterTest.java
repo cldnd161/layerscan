@@ -138,4 +138,31 @@ class ConsoleReporterTest {
     void 경고가_없으면_0건만_출력한다() {
         assertThat(reporter.summary(List.of())).isEqualTo("경고 0건");
     }
+
+    @Test
+    void 경고_줄에는_id의_규칙_부분만_보여_준다() {
+        Alert detected = new Alert("CODE-001:samples/vuln-groupware/BoardMapper.xml:12:days", "builtin:CODE-001",
+                Category.SQLI, "CWE-89", MAPPER, "MyBatis ${days}는 값을 SQL에 그대로 이어 붙인다", null);
+        Judgment judgment = new Judgment(detected, Disposition.NEEDS_REVIEW, Confidence.LOW, List.of(), "확인 필요", null);
+
+        String text = reporter.format(judgment);
+
+        assertThat(text).contains("  경고: CODE-001 (builtin:CODE-001) MyBatis ${days}")
+                .doesNotContain(":12:days");
+    }
+
+    @Test
+    void 근거_위치가_경고_위치와_같으면_생략하고_다르면_보여_준다() {
+        Evidence same = new Evidence(Axis.OWNERSHIP, Effect.RAISES, Strength.WEAK, "판단 대상인 자사 소스 (src/main/)",
+                MAPPER, ContextScope.PROJECT_CONFIG, List.of());
+        Evidence other = new Evidence(Axis.INPUT_SOURCE, Effect.RAISES, Strength.STRONG, "요청 파라미터 days",
+                new FileLocation("BoardController.java", 28), ContextScope.CALLERS, List.of());
+        Judgment judgment = new Judgment(ALERT, Disposition.CONFIRMED, Confidence.MEDIUM, List.of(other, same),
+                "입증됨", null);
+
+        String text = reporter.format(judgment);
+
+        assertThat(text).contains("    - ⑤ 코드 소유 | 위험 올림 | 약 | 프로젝트 설정: 판단 대상인 자사 소스 (src/main/)\n")
+                .contains("요청 파라미터 days  @ BoardController.java:28\n");
+    }
 }

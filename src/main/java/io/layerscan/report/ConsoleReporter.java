@@ -36,7 +36,7 @@ public final class ConsoleReporter {
             sb.append("  [모듈: ").append(alert.module()).append(']');
         }
         sb.append('\n');
-        sb.append("  경고: ").append(alert.id()).append(" (").append(alert.source()).append(") ")
+        sb.append("  경고: ").append(ruleOf(alert.id())).append(" (").append(alert.source()).append(") ")
                 .append(alert.message()).append('\n');
         sb.append("  처분: ").append(judgment.disposition().label()).append('\n');
         if (judgment.policyId() != null) {
@@ -53,8 +53,12 @@ public final class ConsoleReporter {
                         .append(" | ").append(evidence.effect().label())
                         .append(" | ").append(evidence.strength().label())
                         .append(" | ").append(evidence.scope().label())
-                        .append(": ").append(evidence.summary())
-                        .append("  @ ").append(evidence.location().display()).append('\n');
+                        .append(": ").append(evidence.summary());
+                // 근거 위치가 경고 위치와 같으면 첫 줄과 겹치므로 생략한다.
+                if (!evidence.location().equals(alert.location())) {
+                    sb.append("  @ ").append(evidence.location().display());
+                }
+                sb.append('\n');
                 for (TraceStep step : evidence.trace()) {
                     sb.append("        → ").append(step.location().display())
                             .append("  ").append(step.note()).append('\n');
@@ -63,6 +67,15 @@ public final class ConsoleReporter {
         }
         sb.append("  소명 초안: ").append(judgment.rationale()).append('\n');
         return sb.toString();
+    }
+
+    /**
+     * 콘솔에는 경고 id의 규칙 부분만 보여 준다. 예: "CODE-001:경로:줄:이름" → "CODE-001".
+     * 위치는 첫 줄에 이미 있다. id 전체는 SARIF·eval에서 쓴다.
+     */
+    static String ruleOf(String id) {
+        int colon = id.indexOf(':');
+        return colon > 0 ? id.substring(0, colon) : id;
     }
 
     /** 예: "경고 3건 — CONFIRMED 1, NEEDS_REVIEW 2" */

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "file:///no/such/dir/mybatis-3-mapper.dtd">
+<mapper namespace="demo.shop.ItemMapper">
+    <!-- 예전 코드: ORDER BY ${commented} -->
+    <select id="findByName" resultType="demo.shop.Item">
+        SELECT ID, NAME FROM ITEM
+         WHERE NAME = #{name}
+         ORDER BY ${sortColumn}
+    </select>
+    <sql id="columns">ID, NAME, ${extraColumn}</sql>
+    <select id="search" resultType="demo.shop.Item">
+        SELECT <include refid="columns"/> FROM ITEM
+        <where>
+            <if test="kind != null">KIND = ${kind}</if>
+        </where>
+    </select>
+    <select id="countBelow" resultType="int"><![CDATA[ SELECT COUNT(*) FROM ITEM WHERE PRICE < ${limit} ]]></select>
+</mapper>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans>
+    <bean id="dataSource">
+        <property name="url" value="${jdbc.url}"/>
+    </bean>
+    <description>${not.a.mapper}</description>
+</beans>

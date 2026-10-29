@@ -17,6 +17,8 @@ java {
 
 dependencies {
     implementation("info.picocli:picocli:4.7.6")
+    // Java 소스 색인 (SourceIndex). Symbol Solver는 쓰지 않으므로 core만 넣는다.
+    implementation("com.github.javaparser:javaparser-core:3.26.4")
 
     testImplementation(platform("org.junit:junit-bom:5.11.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

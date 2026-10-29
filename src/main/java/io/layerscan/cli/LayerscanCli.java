@@ -1,7 +1,6 @@
 package io.layerscan.cli;
 
-import io.layerscan.report.ConsoleReporter;
-import io.layerscan.triage.TriageEngine;
+import io.layerscan.index.DefaultProjectIndexer;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -10,7 +9,6 @@ import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.Callable;
 
 /** 명령줄 진입점. 옵션만 받아 ScanRunner에 넘긴다. */
@@ -64,9 +62,8 @@ public final class LayerscanCli implements Runnable {
         @Override
         public Integer call() {
             ScanInputs inputs = new ScanInputs(src, deploy, nginx, target, importFile);
-            // P0: 탐지기와 SARIF 가져오기가 아직 없어 경고 목록은 비어 있다.
-            return new ScanRunner(new TriageEngine(), new ConsoleReporter())
-                    .run(inputs, List.of(), System.out, System.err);
+            // 지금은 --src(CODE-001)만 처리한다. 나머지 입력은 받기만 하고 경고를 내지 않는다.
+            return ScanRunner.standard(new DefaultProjectIndexer()).scan(inputs, System.out, System.err);
         }
     }
 }
