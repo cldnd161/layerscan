@@ -1,9 +1,12 @@
 package io.layerscan.cli;
 
 import io.layerscan.detect.Detector;
+import io.layerscan.detect.code.JspOutputDetector;
 import io.layerscan.detect.code.SqlDollarDetector;
+import io.layerscan.evidence.DefenseCollector;
 import io.layerscan.evidence.EvidenceCollector;
 import io.layerscan.evidence.InputSourceCollector;
+import io.layerscan.evidence.OutputContextCollector;
 import io.layerscan.evidence.OwnershipCollector;
 import io.layerscan.index.ProjectIndex;
 import io.layerscan.index.ProjectIndexer;
@@ -57,11 +60,12 @@ public final class ScanRunner {
         this.collectors = List.copyOf(collectors);
     }
 
-    /** 기본 구성: CODE-001 탐지기, ① 입력 출처·⑤ 코드 소유 수집기. */
+    /** 기본 구성: CODE-001·CODE-002 탐지기, ① 입력 출처·② 출력 맥락·③ 중간 방어·⑤ 코드 소유 수집기. */
     public static ScanRunner standard(ProjectIndexer indexer) {
         return new ScanRunner(new TriageEngine(), new ConsoleReporter(), indexer,
-                List.of(new SqlDollarDetector()),
-                List.of(new InputSourceCollector(), new OwnershipCollector()));
+                List.of(new SqlDollarDetector(), new JspOutputDetector()),
+                List.of(new InputSourceCollector(), new OutputContextCollector(), DefenseCollector.standard(),
+                        new OwnershipCollector()));
     }
 
     /**
@@ -130,6 +134,8 @@ public final class ScanRunner {
         return "색인: Java " + stats.javaFiles() + "개 (파싱 실패 " + stats.parseFailures() + ")"
                 + " · Mapper XML " + index.mappers().mapperFileCount() + "개"
                 + (index.mappers().failedFiles().isEmpty() ? "" : " (읽기 실패 " + index.mappers().failedFiles().size() + ")")
+                + " · JSP " + index.jsps().fileCount() + "개"
+                + " · 필터 등록 " + index.filters().filters().size() + "개"
                 + " · 해석 못 한 호출 " + stats.unresolvedCalls() + " · 프로젝트 밖 호출 " + stats.externalCalls();
     }
 

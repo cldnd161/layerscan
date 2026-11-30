@@ -23,9 +23,9 @@ public final class TriageEngine {
 
     private final Map<Category, CategoryRules> rules;
 
-    /** 기본 규칙표: SQLI. */
+    /** 기본 규칙표: SQLI, XSS. */
     public TriageEngine() {
-        this(Map.of(Category.SQLI, new SqliRules()));
+        this(Map.of(Category.SQLI, new SqliRules(), Category.XSS, new XssRules()));
     }
 
     public TriageEngine(Map<Category, CategoryRules> rules) {

@@ -78,14 +78,14 @@ public final class ConsoleReporter {
         return colon > 0 ? id.substring(0, colon) : id;
     }
 
-    /** 예: "경고 3건 — CONFIRMED 1, NEEDS_REVIEW 2" */
+    /** 예: "경고 3건 - CONFIRMED 1, NEEDS_REVIEW 2" */
     String summary(List<Judgment> judgments) {
         Map<Disposition, Integer> counts = new EnumMap<>(Disposition.class);
         for (Judgment judgment : judgments) {
             counts.merge(judgment.disposition(), 1, Integer::sum);
         }
         StringBuilder sb = new StringBuilder("경고 ").append(judgments.size()).append("건");
-        String sep = " — ";
+        String sep = " - ";
         for (Map.Entry<Disposition, Integer> entry : counts.entrySet()) {
             sb.append(sep).append(entry.getKey()).append(' ').append(entry.getValue());
             sep = ", ";

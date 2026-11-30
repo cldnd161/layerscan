@@ -58,7 +58,7 @@ class ScanRunnerTest {
         assertThat(out.toString(StandardCharsets.UTF_8))
                 .contains("[NEEDS_REVIEW / LOW] SQLI CWE-89")
                 .contains("근거: 없음")
-                .contains("경고 1건 — NEEDS_REVIEW 1");
+                .contains("경고 1건 - NEEDS_REVIEW 1");
     }
 
     @Test

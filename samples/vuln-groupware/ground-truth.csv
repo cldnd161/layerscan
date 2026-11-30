@@ -5,6 +5,7 @@ set_id,variant,file,line,rule_hint,category,cwe,expected,decisive_axis,note
 2,vuln,module-a-mvc/src/main/webapp/WEB-INF/views/notice/view.jsp,16,CODE-002,XSS,CWE-79,CONFIRMED,OUTPUT_CONTEXT,요청 파라미터 title이 HTML 본문에 이스케이프 없이 출력 (/notice/* 는 필터 적용 범위 밖)
 2,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/notice/NoticeController.java,38,CODE-002,XSS,CWE-79,LIKELY_FALSE_POSITIVE,OUTPUT_CONTEXT,@ResponseBody JSON 응답이고 화면(notice/detail.jsp)은 textContent로만 넣음
 2,safe,module-a-mvc/src/main/webapp/WEB-INF/views/notice/detail.jsp,34,CODE-002,XSS,CWE-79,LIKELY_FALSE_POSITIVE,OUTPUT_CONTEXT,서버 값을 textContent로만 넣음 (DOM에 HTML로 해석되지 않음)
+2,vuln,module-a-mvc/src/main/webapp/WEB-INF/views/notice/print.jsp,10,CODE-002,XSS,CWE-79,CONFIRMED,OUTPUT_CONTEXT,c:out의 escapeXml=false로 요청 파라미터 title을 이스케이프 없이 HTML 본문에 출력
 3,vuln,module-a-mvc/src/main/java/io/layerscan/sample/groupware/user/UserController.java,23,CODE-003,AUTHZ,CWE-639,CONFIRMED,INPUT_SOURCE,요청 파라미터 userId로 세션 확인 없이 다른 사용자 정보(휴대폰 포함) 조회
 3,safe,module-a-mvc/src/main/java/io/layerscan/sample/groupware/user/UserController.java,34,CODE-003,AUTHZ,CWE-639,LIKELY_FALSE_POSITIVE,INPUT_SOURCE,조회 ID가 세션의 로그인 사용자에서만 옴
 4,vuln,module-a-mvc/src/main/java/io/layerscan/sample/groupware/user/UserApiController.java,19,CODE-004,EXPOSURE,CWE-359,CONFIRMED,OUTPUT_CONTEXT,UserVO 전체(passwordHash·mobile·residentNo 포함)를 JSON으로 반환 (CWE-213 과다 데이터 노출로 볼 수도 있음)

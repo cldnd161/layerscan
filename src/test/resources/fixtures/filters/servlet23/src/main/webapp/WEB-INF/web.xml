@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE web-app PUBLIC "-//Sun Microsystems, Inc.//DTD Web Application 2.3//EN" "http://java.sun.com/dtd/web-app_2_3.dtd">
+<web-app>
+    <filter>
+        <filter-name>escapeFilter</filter-name>
+        <filter-class>demo.legacy.web.EscapeFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>escapeFilter</filter-name>
+        <url-pattern>*.do</url-pattern>
+    </filter-mapping>
+</web-app>

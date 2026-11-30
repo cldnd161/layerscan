@@ -37,4 +37,13 @@ public class NoticeController {
     public NoticeVO apiView(@RequestParam("noticeId") long noticeId) {
         return noticeService.getNotice(noticeId);
     }
+
+    /**
+     * 공지 인쇄 화면.
+     */
+    @RequestMapping(value = "/print", method = RequestMethod.GET)
+    public String print(@RequestParam("noticeId") long noticeId, Model model) {
+        model.addAttribute("notice", noticeService.getNotice(noticeId));
+        return "notice/print";
+    }
 }

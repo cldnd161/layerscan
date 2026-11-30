@@ -21,7 +21,7 @@ layerscan(보안 경고 트리아지 보조 도구)의 평가용 샘플 앱이�
 | 세트 | 유형 | 대상 |
 |---|---|---|
 | 1 | SQL 삽입 (MyBatis `${}`) | `/board/list`, `/board/search` |
-| 2 | XSS | `/notice/api/view` + `/notice/detail`, `/notice/view` |
+| 2 | XSS | `/notice/api/view` + `/notice/detail`, `/notice/print`, `/notice/view` |
 | 3 | 부적절한 인가 (식별자 신뢰) | `/user/info`, `/user/me` |
 | 4 | 과다 응답 필드 | `/user/api/directory`, `/user/api/list` |
 | 5 | 배포 폴더 잔존 파일 | `deploy/hardened/`, `deploy/legacy/` |

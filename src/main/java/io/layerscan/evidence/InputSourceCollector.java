@@ -1,7 +1,9 @@
 package io.layerscan.evidence;
 
+import io.layerscan.detect.code.JspOutputDetector;
 import io.layerscan.detect.code.SqlDollarDetector;
 import io.layerscan.index.ArgValue;
+import io.layerscan.index.JspIndex;
 import io.layerscan.index.MapperXmlIndex;
 import io.layerscan.index.ProjectIndex;
 import io.layerscan.index.SourceIndex;
@@ -23,10 +25,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * 축 ① 입력 출처 (SQLI만). Mapper XML의 {@code ${name}}에 들어가는 값이 어디서 오는지 찾는다.
+ * 축 ① 입력 출처 (SQLI, XSS JSP). SQLI는 Mapper XML의 {@code ${name}}에 들어가는 값이 어디서 오는지 찾는다.
+ * XSS는 JSP 출력 지점의 EL·식 모양만 본다 ({@link #evaluateJsp}).
  *
  * <p>값을 <b>가공 없이 그대로 넘기는</b> 경우에만 직접 호출부로 올라간다 (최대 {@value #MAX_DEPTH}단계).
  * 중간에 가공이 있으면 멈추고 UNKNOWN으로 두되, 그때까지 찾은 호출부는 trace에 남긴다 (설계 11장 G: 호출부 목록).</p>
@@ -48,25 +53,80 @@ public final class InputSourceCollector implements EvidenceCollector {
                            List<TraceStep> trace) {
     }
 
+    private static final Pattern REQUEST_EL = Pattern.compile(
+            "(param|paramValues|header|headerValues|cookie)\\s*(?:\\.\\s*([A-Za-z_$][\\w$]*)|\\[\\s*['\"]([^'\"]+)['\"]\\s*])");
+    private static final Pattern LITERAL_EL = Pattern.compile("'[^']*'|\"[^\"]*\"|-?\\d+(?:\\.\\d+)?|true|false|null");
+    private static final Pattern REQUEST_EXPRESSION = Pattern.compile(
+            "request\\s*\\.\\s*getParameter\\s*\\(\\s*\"([^\"]*)\"\\s*\\)");
+    private static final Pattern LITERAL_EXPRESSION = Pattern.compile("\"(?:[^\"\\\\]|\\\\.)*\"|-?\\d+(?:\\.\\d+)?[lLfFdD]?");
+
     @Override
     public List<Evidence> collect(Alert alert, ProjectIndex index) {
-        if (alert.category() != Category.SQLI) {
-            return List.of();
+        // 내장 탐지기(CODE-001·CODE-002)가 아닌 경고(외부 SARIF 등)는 이번 범위 밖이다.
+        if (alert.category() == Category.SQLI) {
+            return SqlDollarDetector.refOf(alert, index.mappers())
+                    .map(ref -> List.of(evaluate(ref, index.sources())))
+                    .orElse(List.of());
         }
-        // CODE-001이 아닌 SQLI 경고(외부 SARIF 등)는 이번 범위 밖이다.
-        return SqlDollarDetector.refOf(alert, index.mappers())
-                .map(ref -> List.of(evaluate(ref, index.sources())))
-                .orElse(List.of());
+        if (alert.category() == Category.XSS) {
+            return JspOutputDetector.refOf(alert, index.jsps())
+                    .map(point -> List.of(evaluateJsp(point)))
+                    .orElse(List.of());
+        }
+        return List.of();
+    }
+
+    /**
+     * JSP 출력 지점의 값 출처. 그 줄의 식 모양만 본다 (scope LINE).
+     * 모델 속성을 컨트롤러의 model.addAttribute까지 따라가는 것은 이번 범위 밖이다.
+     */
+    Evidence evaluateJsp(JspIndex.OutputPoint point) {
+        Location here = new FileLocation(point.path(), point.line());
+        String expression = point.expression();
+        if (point.kind() == JspIndex.Kind.EL) {
+            Matcher request = REQUEST_EL.matcher(expression);
+            if (request.matches()) {
+                String name = request.group(2) != null ? request.group(2) : request.group(3);
+                return jsp(Effect.RAISES, Strength.STRONG,
+                        "요청 값 " + expression + " (" + requestKind(request.group(1)) + " " + name + ")", here);
+            }
+            if (LITERAL_EL.matcher(expression).matches()) {
+                return jsp(Effect.LOWERS, Strength.STRONG, "상수 (" + expression + ")", here);
+            }
+            return jsp(Effect.UNKNOWN, Strength.WEAK,
+                    "모델 속성 - 컨트롤러 추적은 이번 범위 밖 (" + expression + ")", here);
+        }
+        Matcher request = REQUEST_EXPRESSION.matcher(expression);
+        if (request.matches()) {
+            return jsp(Effect.RAISES, Strength.STRONG,
+                    "요청 값 " + expression + " (요청 파라미터 " + request.group(1) + ")", here);
+        }
+        if (LITERAL_EXPRESSION.matcher(expression).matches()) {
+            return jsp(Effect.LOWERS, Strength.STRONG, "상수 (" + expression + ")", here);
+        }
+        return jsp(Effect.UNKNOWN, Strength.WEAK, "스크립틀릿 값 - 추적은 이번 범위 밖 (" + expression + ")", here);
+    }
+
+    private static String requestKind(String implicitObject) {
+        return switch (implicitObject) {
+            case "param", "paramValues" -> "요청 파라미터";
+            case "header", "headerValues" -> "요청 헤더";
+            default -> "쿠키";
+        };
+    }
+
+    private static Evidence jsp(Effect effect, Strength strength, String summary, Location location) {
+        return new Evidence(Axis.INPUT_SOURCE, effect, strength, summary, location, ContextScope.LINE, List.of());
     }
 
     Evidence evaluate(MapperXmlIndex.DollarRef ref, SourceIndex sources) {
         String placeholder = "${" + ref.name() + "}";
         FileLocation xml = new FileLocation(ref.path(), ref.line());
         List<TraceStep> trace = new ArrayList<>();
-        trace.add(new TraceStep(xml, placeholder + " — " + simpleName(ref.namespace()) + "." + ref.statementId()));
+        trace.add(new TraceStep(xml, placeholder + " - " + simpleName(ref.namespace()) + "." + ref.statementId()));
 
         if (ref.name().contains(".")) {
-            return unknown(placeholder + "는 VO 속성 — 이번 범위 밖", xml, trace);
+            return unknown(placeholder + "는 VO 속성 - 이번 범위 밖", xml, trace);
         }
         Optional<MethodInfo> found = sources.mapperMethod(ref.namespace(), ref.statementId());
         if (found.isEmpty()) {
@@ -77,9 +137,9 @@ public final class InputSourceCollector implements EvidenceCollector {
         int index = atParamIndex(mapper, ref.name());
         Location mapperLocation = new FileLocation(mapper.path(), mapper.startLine());
         trace.add(new TraceStep(mapperLocation, "Mapper 메서드 " + mapper.displayName()
-                + (index >= 0 ? " — @Param(\"" + ref.name() + "\")는 " + (index + 1) + "번째 인자" : "")));
+                + (index >= 0 ? " - @Param(\"" + ref.name() + "\")는 " + (index + 1) + "번째 인자" : "")));
         if (index < 0) {
-            return unknown(placeholder + "는 VO 속성 — 이번 범위 밖 (@Param 없음)", mapperLocation, trace);
+            return unknown(placeholder + "는 VO 속성 - 이번 범위 밖 (@Param 없음)", mapperLocation, trace);
         }
 
         Outcome outcome = traceCallers(mapper, index, 1, placeholder, sources);
@@ -183,7 +243,7 @@ public final class InputSourceCollector implements EvidenceCollector {
         outcomes.forEach(o -> trace.addAll(o.trace()));
         int maxDepth = outcomes.stream().mapToInt(Outcome::depth).max().orElse(depth);
         String ofMany = values.size() > 1
-                ? " — 지역 변수 " + local.name() + "의 대입값 " + values.size() + "개 중 하나" : "";
+                ? " - 지역 변수 " + local.name() + "의 대입값 " + values.size() + "개 중 하나" : "";
 
         Optional<Outcome> raised = outcomes.stream()
                 .filter(o -> o.effect() == Effect.RAISES && o.strength() == Strength.STRONG).findFirst();
@@ -228,19 +288,19 @@ public final class InputSourceCollector implements EvidenceCollector {
         Optional<Outcome> raised = outcomes.stream()
                 .filter(o -> o.effect() == Effect.RAISES && o.strength() == Strength.STRONG).findFirst();
         if (raised.isPresent()) {
-            return new Outcome(Effect.RAISES, Strength.STRONG, raised.get().summary() + " — 호출부 " + n + "개 중 하나",
+            return new Outcome(Effect.RAISES, Strength.STRONG, raised.get().summary() + " - 호출부 " + n + "개 중 하나",
                     raised.get().location(), depth, trace);
         }
         if (outcomes.stream().allMatch(o -> o.effect() == Effect.LOWERS)) {
             Strength strength = outcomes.stream().allMatch(o -> o.strength() == Strength.STRONG)
                     ? Strength.STRONG : Strength.WEAK;
             Outcome first = outcomes.get(0);
-            return new Outcome(Effect.LOWERS, strength, first.summary() + " — 호출부 " + n + "개 모두 상수·enum",
+            return new Outcome(Effect.LOWERS, strength, first.summary() + " - 호출부 " + n + "개 모두 상수·enum",
                     first.location(), depth, trace);
         }
         Outcome undecided = outcomes.stream().filter(o -> o.effect() != Effect.LOWERS).findFirst().orElseThrow();
         return new Outcome(Effect.UNKNOWN, Strength.WEAK,
-                placeholder + ": 호출부 " + n + "개 중 판정하지 못한 곳이 있음 — " + undecided.summary(),
+                placeholder + ": 호출부 " + n + "개 중 판정하지 못한 곳이 있음 - " + undecided.summary(),
                 undecided.location(), depth, trace);
     }
 

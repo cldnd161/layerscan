@@ -1,0 +1,8 @@
+# 축 ③ 중간 방어로 인정할 필터 목록 (클래스 단순 이름 또는 FQCN).
+# 목록에 있는 클래스만 방어로 본다. 목록에 없는 필터는 등록돼 있어도 방어 근거가 아니다.
+# 필터 안쪽 구현이 실제로 무엇을 막는지는 확인하지 않는다 (그래서 처분 확신도는 MEDIUM까지).
+#
+# 지금은 이 파일의 "키: / 하위 키: / - 값" 형식만 읽는다 (DefenseCatalog). P4에서 YAML 라이브러리로 바꾼다.
+xss:
+  filters:
+    - io.layerscan.sample.groupware.common.CommonXssFilter

@@ -67,14 +67,14 @@ class ScanRunnerScanTest {
         String text = out.toString(StandardCharsets.UTF_8);
         assertThat(code).isEqualTo(ScanRunner.EXIT_CONFIRMED);
         assertThat(text)
-                .contains("색인: Java 2개 (파싱 실패 0) · Mapper XML 1개 · 해석 못 한 호출 0 · 프로젝트 밖 호출 3")
+                .contains("색인: Java 2개 (파싱 실패 0) · Mapper XML 1개 · JSP 0개 · 필터 등록 0개 · 해석 못 한 호출 0 · 프로젝트 밖 호출 3")
                 .contains("[CONFIRMED / MEDIUM] SQLI CWE-89  app/src/main/resources/mapper/ItemMapper.xml:6")
                 .contains("① 입력 출처 | 위험 올림 | 강 | 파일 전체: 요청 파라미터 days가 가공 없이 ${days}에 도달")
                 .contains("@ app/src/main/java/demo/shop/ItemController.java:21")
                 .contains("→ app/src/main/java/demo/shop/ItemController.java:22  [1단계] ItemController.recent")
                 .contains("⑤ 코드 소유 | 위험 올림 | 약 | 프로젝트 설정: 판단 대상인 자사 소스")
                 .contains("소명 초안: 요청 파라미터 days가 가공 없이 ${days}에 도달")
-                .contains("경고 1건 — CONFIRMED 1");
+                .contains("경고 1건 - CONFIRMED 1");
     }
 
     @Test

@@ -6,10 +6,12 @@ import io.layerscan.model.Disposition;
 import io.layerscan.model.Effect;
 import io.layerscan.model.Evidence;
 import io.layerscan.model.Strength;
+import io.layerscan.triage.RuleTable.Rule;
 
 import java.util.List;
-import java.util.function.Function;
-import java.util.function.Predicate;
+
+import static io.layerscan.triage.RuleTable.DEFENSE_NOT_CHECKED;
+import static io.layerscan.triage.RuleTable.TEST_CODE;
 
 /**
  * SQL 삽입 판단 규칙표 (설계 v2 4장). 위에서부터 처음 맞는 규칙을 쓴다.
@@ -21,23 +23,16 @@ import java.util.function.Predicate;
  */
 public final class SqliRules implements CategoryRules {
 
-    private record Rule(String no, String condition, Predicate<Facts> when, Disposition disposition,
-                        Confidence confidence, Function<Facts, String> rationale) {
-    }
-
-    static final String DEFENSE_NOT_CHECKED = "중간 방어는 아직 확인하지 않았다.";
-    static final String TEST_CODE = "테스트 코드에 있는 경고다. 운영에 배포되는지 확인해야 한다.";
-
     private static final List<Rule> RULES = List.of(
             new Rule("1", "⑤ LOWERS / STRONG",
                     f -> f.has(Axis.OWNERSHIP, Effect.LOWERS, Strength.STRONG),
                     Disposition.NOT_OWN_CODE, Confidence.HIGH,
-                    f -> f.summary(Axis.OWNERSHIP, Effect.LOWERS) + " — 자사 코드가 아니다."),
+                    f -> f.summary(Axis.OWNERSHIP, Effect.LOWERS) + " - 자사 코드가 아니다."),
             new Rule("1-2", "⑤ LOWERS / WEAK (테스트 코드)",
                     f -> f.has(Axis.OWNERSHIP, Effect.LOWERS, Strength.WEAK),
                     Disposition.NEEDS_REVIEW, Confidence.MEDIUM,
                     f -> TEST_CODE + " ① 근거: " + f.firstSummary(Axis.INPUT_SOURCE)),
-            new Rule("2","① RAISES / STRONG, ① LOWERS 없음, ③ LOWERS 없음",
+            new Rule("2", "① RAISES / STRONG, ① LOWERS 없음, ③ LOWERS 없음",
                     f -> f.has(Axis.INPUT_SOURCE, Effect.RAISES, Strength.STRONG)
                             && !f.has(Axis.INPUT_SOURCE, Effect.LOWERS) && !f.has(Axis.DEFENSE, Effect.LOWERS),
                     Disposition.CONFIRMED, Confidence.MEDIUM,
@@ -61,35 +56,6 @@ public final class SqliRules implements CategoryRules {
 
     @Override
     public Decision decide(List<Evidence> evidences) {
-        Facts facts = new Facts(evidences);
-        for (Rule rule : RULES) {
-            if (rule.when().test(facts)) {
-                return new Decision(rule.no(), rule.disposition(), rule.confidence(), rule.rationale().apply(facts));
-            }
-        }
-        throw new IllegalStateException("마지막 규칙은 항상 맞아야 한다");
-    }
-
-    /** 규칙 조건을 표처럼 읽히게 하는 도우미. */
-    private record Facts(List<Evidence> evidences) {
-
-        boolean has(Axis axis, Effect effect) {
-            return evidences.stream().anyMatch(e -> e.axis() == axis && e.effect() == effect);
-        }
-
-        boolean has(Axis axis, Effect effect, Strength strength) {
-            return evidences.stream()
-                    .anyMatch(e -> e.axis() == axis && e.effect() == effect && e.strength() == strength);
-        }
-
-        String summary(Axis axis, Effect effect) {
-            return evidences.stream().filter(e -> e.axis() == axis && e.effect() == effect)
-                    .map(Evidence::summary).findFirst().orElse("");
-        }
-
-        String firstSummary(Axis axis) {
-            return evidences.stream().filter(e -> e.axis() == axis)
-                    .map(Evidence::summary).findFirst().orElse(axis.label() + " 근거 없음");
-        }
+        return RuleTable.decide(RULES, evidences);
     }
 }

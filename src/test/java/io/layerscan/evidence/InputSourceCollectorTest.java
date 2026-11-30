@@ -339,9 +339,9 @@ class InputSourceCollectorTest {
         Evidence noParam = collector.collect(FakeIndex.alertAt(built, 30), built).get(0);
 
         assertThat(vo.effect()).isEqualTo(Effect.UNKNOWN);
-        assertThat(vo.summary()).contains("VO 속성 — 이번 범위 밖");
+        assertThat(vo.summary()).contains("VO 속성 - 이번 범위 밖");
         assertThat(noParam.effect()).isEqualTo(Effect.UNKNOWN);
-        assertThat(noParam.summary()).contains("VO 속성 — 이번 범위 밖");
+        assertThat(noParam.summary()).contains("VO 속성 - 이번 범위 밖");
     }
 
     @Test

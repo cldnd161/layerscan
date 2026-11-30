@@ -131,7 +131,7 @@ class ConsoleReporterTest {
 
         reporter.report(List.of(review, review), new PrintStream(buffer, true, StandardCharsets.UTF_8));
 
-        assertThat(buffer.toString(StandardCharsets.UTF_8).strip()).endsWith("경고 2건 — NEEDS_REVIEW 2");
+        assertThat(buffer.toString(StandardCharsets.UTF_8).strip()).endsWith("경고 2건 - NEEDS_REVIEW 2");
     }
 
     @Test
