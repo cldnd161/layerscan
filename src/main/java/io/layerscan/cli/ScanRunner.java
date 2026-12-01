@@ -2,6 +2,7 @@ package io.layerscan.cli;
 
 import io.layerscan.detect.Detector;
 import io.layerscan.detect.code.JspOutputDetector;
+import io.layerscan.detect.code.ResponseBodyOutputDetector;
 import io.layerscan.detect.code.SqlDollarDetector;
 import io.layerscan.evidence.DefenseCollector;
 import io.layerscan.evidence.EvidenceCollector;
@@ -60,10 +61,10 @@ public final class ScanRunner {
         this.collectors = List.copyOf(collectors);
     }
 
-    /** 기본 구성: CODE-001·CODE-002 탐지기, ① 입력 출처·② 출력 맥락·③ 중간 방어·⑤ 코드 소유 수집기. */
+    /** 기본 구성: CODE-001·CODE-002(JSP·@ResponseBody) 탐지기, ① 입력 출처·② 출력 맥락·③ 중간 방어·⑤ 코드 소유 수집기. */
     public static ScanRunner standard(ProjectIndexer indexer) {
         return new ScanRunner(new TriageEngine(), new ConsoleReporter(), indexer,
-                List.of(new SqlDollarDetector(), new JspOutputDetector()),
+                List.of(new SqlDollarDetector(), new JspOutputDetector(), new ResponseBodyOutputDetector()),
                 List.of(new InputSourceCollector(), new OutputContextCollector(), DefenseCollector.standard(),
                         new OwnershipCollector()));
     }

@@ -3,7 +3,7 @@ package io.layerscan.evidence;
 import io.layerscan.index.FilterIndex;
 import io.layerscan.index.FilterIndex.Coverage;
 import io.layerscan.index.FilterIndex.RegisteredFilter;
-import io.layerscan.index.JspContext;
+import io.layerscan.index.OutputContext;
 import io.layerscan.index.ProjectIndex;
 import io.layerscan.model.Alert;
 import io.layerscan.model.Axis;
@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
  */
 public final class DefenseCollector implements EvidenceCollector {
 
-    private static final Set<JspContext> FILTER_FITS = Set.of(JspContext.HTML_BODY, JspContext.HTML_ATTR);
+    private static final Set<OutputContext> FILTER_FITS = Set.of(OutputContext.HTML_BODY, OutputContext.HTML_ATTR);
 
     private final DefenseCatalog catalog;
     private final List<OutputSite.Resolver> resolvers;
@@ -49,9 +49,9 @@ public final class DefenseCollector implements EvidenceCollector {
         this.resolvers = List.copyOf(resolvers);
     }
 
-    /** 기본: defenses.yml + JSP 출력 지점. */
+    /** 기본: defenses.yml + JSP·Java(@ResponseBody) 출력 지점. */
     public static DefenseCollector standard() {
-        return new DefenseCollector(DefenseCatalog.load(), List.of(OutputSite.jsp()));
+        return new DefenseCollector(DefenseCatalog.load(), OutputSite.standard());
     }
 
     @Override

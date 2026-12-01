@@ -1,6 +1,7 @@
 package io.layerscan.evidence;
 
 import io.layerscan.detect.code.JspOutputDetector;
+import io.layerscan.detect.code.ResponseBodyOutputDetector;
 import io.layerscan.detect.code.SqlDollarDetector;
 import io.layerscan.index.ArgValue;
 import io.layerscan.index.JspIndex;
@@ -69,8 +70,12 @@ public final class InputSourceCollector implements EvidenceCollector {
                     .orElse(List.of());
         }
         if (alert.category() == Category.XSS) {
-            return JspOutputDetector.refOf(alert, index.jsps())
-                    .map(point -> List.of(evaluateJsp(point)))
+            Optional<JspIndex.OutputPoint> jsp = JspOutputDetector.refOf(alert, index.jsps());
+            if (jsp.isPresent()) {
+                return List.of(evaluateJsp(jsp.get()));
+            }
+            return ResponseBodyOutputDetector.refOf(alert, index.sources())
+                    .map(ref -> List.of(evaluateResponseBody(ref)))
                     .orElse(List.of());
         }
         return List.of();
@@ -87,24 +92,24 @@ public final class InputSourceCollector implements EvidenceCollector {
             Matcher request = REQUEST_EL.matcher(expression);
             if (request.matches()) {
                 String name = request.group(2) != null ? request.group(2) : request.group(3);
-                return jsp(Effect.RAISES, Strength.STRONG,
+                return lineEvidence(Effect.RAISES, Strength.STRONG,
                         "요청 값 " + expression + " (" + requestKind(request.group(1)) + " " + name + ")", here);
             }
             if (LITERAL_EL.matcher(expression).matches()) {
-                return jsp(Effect.LOWERS, Strength.STRONG, "상수 (" + expression + ")", here);
+                return lineEvidence(Effect.LOWERS, Strength.STRONG, "상수 (" + expression + ")", here);
             }
-            return jsp(Effect.UNKNOWN, Strength.WEAK,
+            return lineEvidence(Effect.UNKNOWN, Strength.WEAK,
                     "모델 속성 - 컨트롤러 추적은 이번 범위 밖 (" + expression + ")", here);
         }
         Matcher request = REQUEST_EXPRESSION.matcher(expression);
         if (request.matches()) {
-            return jsp(Effect.RAISES, Strength.STRONG,
+            return lineEvidence(Effect.RAISES, Strength.STRONG,
                     "요청 값 " + expression + " (요청 파라미터 " + request.group(1) + ")", here);
         }
         if (LITERAL_EXPRESSION.matcher(expression).matches()) {
-            return jsp(Effect.LOWERS, Strength.STRONG, "상수 (" + expression + ")", here);
+            return lineEvidence(Effect.LOWERS, Strength.STRONG, "상수 (" + expression + ")", here);
         }
-        return jsp(Effect.UNKNOWN, Strength.WEAK, "스크립틀릿 값 - 추적은 이번 범위 밖 (" + expression + ")", here);
+        return lineEvidence(Effect.UNKNOWN, Strength.WEAK, "스크립틀릿 값 - 추적은 이번 범위 밖 (" + expression + ")", here);
     }
 
     private static String requestKind(String implicitObject) {
@@ -115,7 +120,7 @@ public final class InputSourceCollector implements EvidenceCollector {
         };
     }
 
-    private static Evidence jsp(Effect effect, Strength strength, String summary, Location location) {
+    private static Evidence lineEvidence(Effect effect, Strength strength, String summary, Location location) {
         return new Evidence(Axis.INPUT_SOURCE, effect, strength, summary, location, ContextScope.LINE, List.of());
     }
 
@@ -309,6 +314,28 @@ public final class InputSourceCollector implements EvidenceCollector {
                 .map(t -> t.annotations().stream().anyMatch(HANDLER_TYPES::contains))
                 .orElse(false);
         return controller && method.annotations().stream().anyMatch(HANDLER_MAPPINGS::contains);
+    }
+
+    /**
+     * {@code @ResponseBody} 문자열 반환의 값 출처. return 식에 파라미터가 가공 없이(식 전체 또는 + 연결의 항) 나올 때만 본다.
+     * 메서드 안에서 가공한 값({@code name.trim()} 등)은 따라가지 않는다 → UNKNOWN.
+     */
+    Evidence evaluateResponseBody(ResponseBodyOutputDetector.Ref ref) {
+        MethodInfo method = ref.handler().method();
+        SourceIndex.ReturnPoint point = ref.point();
+        Location here = new FileLocation(method.path(), point.line());
+        for (String name : point.directParams()) {
+            ParamInfo param = method.params().stream().filter(p -> p.name().equals(name)).findFirst().orElse(null);
+            if (param != null && isRequestValue(param)) {
+                boolean annotated = param.annotations().keySet().stream().anyMatch(REQUEST_ANNOTATIONS::contains);
+                return lineEvidence(Effect.RAISES, Strength.STRONG,
+                        "요청 값 " + requestName(param) + (annotated ? "" : " (어노테이션 없는 바인딩)"), here);
+            }
+        }
+        String why = point.directParams().isEmpty()
+                ? "값이 가공되어 추적을 멈춤 (" + point.text() + ")"
+                : "요청 값인지 알 수 없는 파라미터 (" + String.join(", ", point.directParams()) + ")";
+        return lineEvidence(Effect.UNKNOWN, Strength.WEAK, why, here);
     }
 
     /** 요청에서 바로 바인딩되는 파라미터인가: 요청 어노테이션이 있거나, 어노테이션 없는 String·래퍼 타입. */

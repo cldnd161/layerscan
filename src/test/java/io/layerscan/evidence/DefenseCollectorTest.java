@@ -2,7 +2,7 @@ package io.layerscan.evidence;
 
 import io.layerscan.index.FilterIndex;
 import io.layerscan.index.FilterIndex.RegisteredFilter;
-import io.layerscan.index.JspContext;
+import io.layerscan.index.OutputContext;
 import io.layerscan.index.JspIndex;
 import io.layerscan.index.MapperXmlIndex;
 import io.layerscan.index.ModuleLocator;
@@ -48,7 +48,7 @@ class DefenseCollectorTest {
                 new ModuleLocator(root), JspIndex.empty(), filters);
     }
 
-    private static Evidence collect(FilterIndex filters, Alert alert, String path, JspContext context) {
+    private static Evidence collect(FilterIndex filters, Alert alert, String path, OutputContext context) {
         DefenseCollector collector = new DefenseCollector(CATALOG,
                 List.of((a, i) -> Optional.of(new OutputSite(path, context))));
         List<Evidence> evidences = collector.collect(alert, index(filters));
@@ -63,7 +63,7 @@ class DefenseCollectorTest {
     @Test
     void 행1_범위_안이고_HTML_본문이면_LOWERS_STRONG() {
         Evidence e = collect(new FilterIndex(List.of(XSS_SHOP), List.of()), xss("app"), "/shop/item",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
 
         assertThat(e.effect()).isEqualTo(Effect.LOWERS);
         assertThat(e.strength()).isEqualTo(Strength.STRONG);
@@ -75,7 +75,7 @@ class DefenseCollectorTest {
     @Test
     void 행2_범위_안이어도_script_맥락이면_LOWERS_WEAK() {
         Evidence e = collect(new FilterIndex(List.of(XSS_SHOP), List.of()), xss("app"), "/shop/item",
-                JspContext.SCRIPT_STRING);
+                OutputContext.SCRIPT_STRING);
 
         assertThat(e.effect()).isEqualTo(Effect.LOWERS);
         assertThat(e.strength()).isEqualTo(Strength.WEAK);
@@ -84,7 +84,7 @@ class DefenseCollectorTest {
 
     @Test
     void 행3_요청_경로를_모르면_UNKNOWN_WEAK() {
-        Evidence e = collect(new FilterIndex(List.of(XSS_SHOP), List.of()), xss("app"), null, JspContext.HTML_BODY);
+        Evidence e = collect(new FilterIndex(List.of(XSS_SHOP), List.of()), xss("app"), null, OutputContext.HTML_BODY);
 
         assertThat(e.effect()).isEqualTo(Effect.UNKNOWN);
         assertThat(e.strength()).isEqualTo(Strength.WEAK);
@@ -95,7 +95,7 @@ class DefenseCollectorTest {
     @Test
     void 행4_목록에_없는_로깅_필터만_있으면_RAISES_WEAK() {
         Evidence e = collect(new FilterIndex(List.of(LOGGING), List.of()), xss("app"), "/shop/item",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
 
         assertThat(e.effect()).isEqualTo(Effect.RAISES);
         assertThat(e.strength()).isEqualTo(Strength.WEAK);
@@ -112,9 +112,9 @@ class DefenseCollectorTest {
         Alert alert = xss("app");
 
         Evidence qualified = collect(new FilterIndex(List.of(XSS_SHOP), List.of()), alert, "/shop/item",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
         Evidence simple = collect(new FilterIndex(List.of(simpleOnly), List.of()), alert, "/shop/item",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
 
         assertThat(qualified.strength()).isEqualTo(Strength.STRONG);
         assertThat(simple.effect()).isEqualTo(Effect.LOWERS);
@@ -135,7 +135,7 @@ class DefenseCollectorTest {
                 FilterIndex.Source.FILTER_REGISTRATION_BEAN, new FileLocation("app/src/main/java/demo/web/WebConfig.java", 20));
 
         Evidence e = collect(new FilterIndex(List.of(simpleOnly, XSS_SHOP), List.of()), xss("app"), "/shop/item",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
 
         assertThat(e.strength()).isEqualTo(Strength.STRONG);
         assertThat(e.location()).isEqualTo(WEB_XML);
@@ -148,7 +148,7 @@ class DefenseCollectorTest {
         RegisteredFilter all = new RegisteredFilter("app", "demo.web.HtmlEscapeFilter", List.of("/*"), false,
                 FilterIndex.Source.WEB_XML, WEB_XML);
 
-        Evidence e = collect(new FilterIndex(List.of(all), List.of()), xss("app"), null, JspContext.HTML_BODY);
+        Evidence e = collect(new FilterIndex(List.of(all), List.of()), xss("app"), null, OutputContext.HTML_BODY);
 
         assertThat(e.effect()).isEqualTo(Effect.LOWERS);
         assertThat(e.strength()).isEqualTo(Strength.STRONG);
@@ -157,7 +157,7 @@ class DefenseCollectorTest {
     @Test
     void 요청_경로가_범위_밖이면_RAISES_WEAK() {
         Evidence e = collect(new FilterIndex(List.of(XSS_SHOP), List.of()), xss("app"), "/notice/view",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
 
         assertThat(e.effect()).isEqualTo(Effect.RAISES);
         assertThat(e.summary()).contains("요청 경로 /notice/view는 범위 밖");
@@ -166,7 +166,7 @@ class DefenseCollectorTest {
     @Test
     void 다른_모듈의_XSS_필터는_이_모듈의_방어가_아니다() {
         Evidence e = collect(new FilterIndex(List.of(XSS_SHOP), List.of()), xss("other"), "/shop/item",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
 
         assertThat(e.effect()).isEqualTo(Effect.RAISES);
     }
@@ -176,9 +176,9 @@ class DefenseCollectorTest {
         FilterIndex failed = new FilterIndex(List.of(),
                 List.of(new FilterIndex.FailedFile("app/src/main/webapp/WEB-INF/web.xml", "app")));
 
-        assertThat(collect(failed, xss("app"), "/shop/item", JspContext.HTML_BODY).effect())
+        assertThat(collect(failed, xss("app"), "/shop/item", OutputContext.HTML_BODY).effect())
                 .isEqualTo(Effect.UNKNOWN);
-        assertThat(collect(FilterIndex.empty(), xss(null), "/shop/item", JspContext.HTML_BODY).effect())
+        assertThat(collect(FilterIndex.empty(), xss(null), "/shop/item", OutputContext.HTML_BODY).effect())
                 .isEqualTo(Effect.UNKNOWN);
     }
 
@@ -189,7 +189,7 @@ class DefenseCollectorTest {
                 FilterIndex.Source.WEB_XML, WEB_XML);
 
         Evidence e = collect(new FilterIndex(List.of(unknownClass), List.of()), xss("app"), "/shop/item",
-                JspContext.HTML_BODY);
+                OutputContext.HTML_BODY);
 
         assertThat(e.effect()).isEqualTo(Effect.UNKNOWN);
         assertThat(e.summary()).contains("클래스를 확인하지 못한 필터 등록");

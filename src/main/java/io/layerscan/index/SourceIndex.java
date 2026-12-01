@@ -85,12 +85,46 @@ public final class SourceIndex {
     public record Stats(int javaFiles, int parseFailures, int unresolvedCalls, int externalCalls) {
     }
 
+    /**
+     * 핸들러 메서드의 return 문 하나.
+     *
+     * @param params       식 안에 이름이 나오는 그 메서드의 파라미터 (가공된 것 포함, 예: {@code name.trim()}의 name)
+     * @param directParams 가공 없이 나오는 파라미터: 식 전체이거나 {@code +} 연결의 항
+     */
+    public record ReturnPoint(int line, String text, List<String> params, List<String> directParams) {
+        public ReturnPoint {
+            params = List.copyOf(params);
+            directParams = List.copyOf(directParams);
+        }
+    }
+
+    /**
+     * 컨트롤러 핸들러 메서드 (클래스 @Controller·@RestController + 메서드 @RequestMapping·@GetMapping 등).
+     *
+     * @param requestPath  클래스 + 메서드 매핑의 문자열 리터럴을 이은 요청 경로 (예: "/board/preview"). 리터럴이 아니면 null.
+     * @param responseBody 메서드 @ResponseBody 또는 클래스 @RestController·@ResponseBody
+     * @param produces     produces 값 (리터럴만, 여러 개면 ", "로 이음). 없거나 리터럴이 아니면 null.
+     * @param returnType   반환 타입 원문 (예: "String", "NoticeVO")
+     */
+    public record HandlerInfo(MethodInfo method, String requestPath, boolean responseBody, String produces,
+                              String returnType, List<ReturnPoint> returns) {
+        public HandlerInfo {
+            returns = List.copyOf(returns);
+        }
+    }
+
     private final Map<String, TypeInfo> types;
     private final List<MethodInfo> methods;
     private final List<CallSite> calls;
+    private final List<HandlerInfo> handlers;
     private final Stats stats;
 
     public SourceIndex(List<TypeInfo> types, List<MethodInfo> methods, List<CallSite> calls, Stats stats) {
+        this(types, methods, calls, List.of(), stats);
+    }
+
+    public SourceIndex(List<TypeInfo> types, List<MethodInfo> methods, List<CallSite> calls,
+                       List<HandlerInfo> handlers, Stats stats) {
         Map<String, TypeInfo> byName = new LinkedHashMap<>();
         for (TypeInfo type : types) {
             byName.put(type.fqcn(), type);
@@ -98,7 +132,13 @@ public final class SourceIndex {
         this.types = Map.copyOf(byName);
         this.methods = List.copyOf(methods);
         this.calls = List.copyOf(calls);
+        this.handlers = List.copyOf(handlers);
         this.stats = stats;
+    }
+
+    /** 컨트롤러 핸들러 메서드 목록. */
+    public List<HandlerInfo> handlers() {
+        return handlers;
     }
 
     public static SourceIndex empty() {

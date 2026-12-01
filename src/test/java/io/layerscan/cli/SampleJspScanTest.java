@@ -1,7 +1,7 @@
 package io.layerscan.cli;
 
 import io.layerscan.index.FilterIndex;
-import io.layerscan.index.JspContext;
+import io.layerscan.index.OutputContext;
 import io.layerscan.index.JspIndex;
 import io.layerscan.index.MapperXmlIndex;
 import io.layerscan.index.ModuleLocator;
@@ -73,7 +73,7 @@ class SampleJspScanTest {
         });
         assertThat(axis(judgments.get(0), Axis.OUTPUT_CONTEXT).summary())
                 .isEqualTo("HTML 본문에 이스케이프 없이 출력 (c:out escapeXml=\"false\")");
-        assertThat(axis(judgments.get(1), Axis.OUTPUT_CONTEXT).summary()).startsWith(JspContext.SCRIPT_STRING.label());
-        assertThat(axis(judgments.get(2), Axis.OUTPUT_CONTEXT).summary()).startsWith(JspContext.HTML_BODY.label());
+        assertThat(axis(judgments.get(1), Axis.OUTPUT_CONTEXT).summary()).startsWith(OutputContext.SCRIPT_STRING.label());
+        assertThat(axis(judgments.get(2), Axis.OUTPUT_CONTEXT).summary()).startsWith(OutputContext.HTML_BODY.label());
     }
 }

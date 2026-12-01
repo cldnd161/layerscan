@@ -55,7 +55,7 @@ public final class JspIndex {
      * @param dynamicEscape c:out의 escapeXml 값이 EL이라 이스케이프 여부를 정적으로 알 수 없으면 true
      */
     public record OutputPoint(String path, int line, int column, Kind kind, String expression, String raw,
-                              JspContext context, String detail, int contextLine, boolean dynamicEscape) {
+                              OutputContext context, String detail, int contextLine, boolean dynamicEscape) {
     }
 
     private static final Pattern CUSTOM_TAG = Pattern.compile("</?([A-Za-z_][\\w.-]*:[A-Za-z_][\\w.-]*)");
@@ -185,15 +185,15 @@ public final class JspIndex {
 
         // ---------------------------------------------------------- 현재 맥락
 
-        private JspContext currentContext() {
+        private OutputContext currentContext() {
             if (inHtmlComment) {
-                return JspContext.HTML_COMMENT;
+                return OutputContext.HTML_COMMENT;
             }
             if (!inScript) {
-                return JspContext.HTML_BODY;
+                return OutputContext.HTML_BODY;
             }
             return jsQuote != 0 && !jsLineComment && !jsBlockComment
-                    ? JspContext.SCRIPT_STRING : JspContext.SCRIPT_CODE;
+                    ? OutputContext.SCRIPT_STRING : OutputContext.SCRIPT_CODE;
         }
 
         private String currentDetail() {
@@ -204,7 +204,7 @@ public final class JspIndex {
                 return "HTML 본문";
             }
             String block = "<script> 블록(" + scriptLine + "행~) 안의 ";
-            if (currentContext() == JspContext.SCRIPT_STRING) {
+            if (currentContext() == OutputContext.SCRIPT_STRING) {
                 return block + (jsQuote == '\'' ? "작은따옴표" : jsQuote == '"' ? "큰따옴표" : "템플릿") + " 문자열";
             }
             return block + (jsLineComment || jsBlockComment ? "JS 주석" : "JS 코드");
@@ -276,11 +276,11 @@ public final class JspIndex {
                     continue;
                 }
                 if (isEl(i)) {
-                    i = el(i, JspContext.HTML_ATTR, inTag, tagLine, false);
+                    i = el(i, OutputContext.HTML_ATTR, inTag, tagLine, false);
                     continue;
                 }
                 if (text.startsWith("<%=", i)) {
-                    i = expression(i, JspContext.HTML_ATTR, inTag, tagLine, false);
+                    i = expression(i, OutputContext.HTML_ATTR, inTag, tagLine, false);
                     continue;
                 }
                 if (text.startsWith("<%", i)) {
@@ -288,7 +288,7 @@ public final class JspIndex {
                     continue;
                 }
                 if (isCustomTag(i)) {
-                    i = customTag(i, JspContext.HTML_ATTR, inTag, tagLine);
+                    i = customTag(i, OutputContext.HTML_ATTR, inTag, tagLine);
                     continue;
                 }
                 // 속성 이름
@@ -320,7 +320,7 @@ public final class JspIndex {
         }
 
         private int attributeValue(int i, String tag, String name, int tagLine) {
-            JspContext context = isUrlOrEvent(name) ? JspContext.URL_OR_EVENT_ATTR : JspContext.HTML_ATTR;
+            OutputContext context = isUrlOrEvent(name) ? OutputContext.URL_OR_EVENT_ATTR : OutputContext.HTML_ATTR;
             String detail = "<" + tag + "> 태그의 " + name + " 속성값";
             char quote = i < text.length() && (text.charAt(i) == '"' || text.charAt(i) == '\'') ? text.charAt(i) : 0;
             if (quote != 0) {
@@ -372,7 +372,7 @@ public final class JspIndex {
          * 예외: c:out의 escapeXml이 false이거나 EL이면 value 속성 안의 EL·식을 출력 지점으로 기록한다.
          * 맥락은 태그가 놓인 위치(본문·script·속성값)다.
          */
-        private int customTag(int start, JspContext context, String detail, int contextLine) {
+        private int customTag(int start, OutputContext context, String detail, int contextLine) {
             Matcher m = CUSTOM_TAG.matcher(text).region(start, text.length());
             m.lookingAt();
             boolean closing = text.charAt(start + 1) == '/';
@@ -438,7 +438,7 @@ public final class JspIndex {
         }
 
         /** 범위 안의 EL·식을 출력 지점으로 기록한다 (c:out value 속성용). */
-        private void outputsIn(int from, int to, JspContext context, String detail, int contextLine,
+        private void outputsIn(int from, int to, OutputContext context, String detail, int contextLine,
                                boolean dynamic) {
             int i = from;
             while (i < to) {
@@ -458,7 +458,7 @@ public final class JspIndex {
             return text.startsWith("${", at) && (at == 0 || text.charAt(at - 1) != '\\');
         }
 
-        private int el(int start, JspContext context, String detail, int contextLine, boolean dynamic) {
+        private int el(int start, OutputContext context, String detail, int contextLine, boolean dynamic) {
             int end = elEnd(start + 2);
             String expression = text.substring(start + 2, Math.min(end, text.length())).trim();
             if (!ESCAPE_XML.matcher(expression).matches()) {
@@ -494,7 +494,7 @@ public final class JspIndex {
             return text.length();
         }
 
-        private int expression(int start, JspContext context, String detail, int contextLine, boolean dynamic) {
+        private int expression(int start, OutputContext context, String detail, int contextLine, boolean dynamic) {
             int close = text.indexOf("%>", start + 3);
             int end = close < 0 ? text.length() : close;
             add(start, Kind.EXPRESSION, text.substring(start + 3, end).trim(),
@@ -502,7 +502,7 @@ public final class JspIndex {
             return Math.min(end + 2, text.length());
         }
 
-        private void add(int at, Kind kind, String expression, String raw, JspContext context, String detail,
+        private void add(int at, Kind kind, String expression, String raw, OutputContext context, String detail,
                          int contextLine, boolean dynamic) {
             int line = lineOf(at);
             out.add(new OutputPoint(path, line, at - lineStarts[line - 1] + 1, kind, expression, raw,

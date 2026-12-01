@@ -1,14 +1,8 @@
 package io.layerscan.cli;
 
-import io.layerscan.evidence.DefenseCatalog;
-import io.layerscan.evidence.DefenseCollector;
-import io.layerscan.evidence.OutputSite;
-import io.layerscan.evidence.OwnershipCollector;
 import io.layerscan.index.DefaultProjectIndexer;
 import io.layerscan.index.FilterIndex;
-import io.layerscan.index.JspContext;
 import io.layerscan.index.ProjectIndex;
-import io.layerscan.model.Alert;
 import io.layerscan.model.Axis;
 import io.layerscan.model.Category;
 import io.layerscan.model.Confidence;
@@ -20,7 +14,6 @@ import io.layerscan.model.FileLocation;
 import io.layerscan.model.Judgment;
 import io.layerscan.model.Strength;
 import io.layerscan.model.TraceStep;
-import io.layerscan.triage.TriageEngine;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -28,10 +21,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -49,6 +39,8 @@ class SampleScanIntegrationTest {
     private static final String MAPPER_XML = "module-a-mvc/src/main/resources/mapper/BoardMapper.xml";
     private static final String VIEW_JSP = "module-a-mvc/src/main/webapp/WEB-INF/views/notice/view.jsp";
     private static final String PRINT_JSP = "module-a-mvc/src/main/webapp/WEB-INF/views/notice/print.jsp";
+    private static final String AUTH_PREVIEW =
+            "module-b-auth/src/main/java/io/layerscan/sample/auth/AuthPreviewController.java";
 
     private static Evidence input(Judgment judgment) {
         return judgment.evidences().stream().filter(e -> e.axis() == Axis.INPUT_SOURCE).findFirst().orElseThrow();
@@ -65,9 +57,10 @@ class SampleScanIntegrationTest {
         ProjectIndex index = new DefaultProjectIndexer().index(ROOT);
         List<Judgment> judgments = ScanRunner.standard(root -> index).judge(index);
 
-        // P2-2a부터 CODE-001 2건 + CODE-002 3건 (세트 2 view.jsp 9·16행, print.jsp 10행)
+        // CODE-001 2건 + CODE-002 JSP 3건 (세트 2 view.jsp 9·16행, print.jsp 10행)
+        // + P2-2b-B부터 CODE-002 @ResponseBody 2건 (세트 8 두 preview)
         List<Judgment> own = judgments.stream().filter(j -> j.disposition() != Disposition.NOT_OWN_CODE).toList();
-        assertThat(own).hasSize(5);
+        assertThat(own).hasSize(7);
         assertThat(judgments).filteredOn(j -> j.disposition() == Disposition.NOT_OWN_CODE)
                 .allMatch(j -> j.alert().location().display().contains("/build/"));
         assertThat(own).filteredOn(j -> j.alert().category() == Category.XSS)
@@ -75,7 +68,11 @@ class SampleScanIntegrationTest {
                 .containsExactly(
                         tuple(PRINT_JSP + ":10", Disposition.CONFIRMED, Confidence.MEDIUM),
                         tuple(VIEW_JSP + ":9", Disposition.CONFIRMED, Confidence.MEDIUM),
-                        tuple(VIEW_JSP + ":16", Disposition.CONFIRMED, Confidence.MEDIUM));
+                        tuple(VIEW_JSP + ":16", Disposition.CONFIRMED, Confidence.MEDIUM),
+                        tuple(BOARD + "BoardController.java:37", Disposition.LIKELY_FALSE_POSITIVE, Confidence.MEDIUM),
+                        tuple(AUTH_PREVIEW + ":16", Disposition.CONFIRMED, Confidence.MEDIUM));
+        // VO를 반환하는 @ResponseBody(NoticeController.apiView)에는 경고가 없다
+        assertThat(judgments).noneMatch(j -> j.alert().location().display().endsWith("NoticeController.java:38"));
 
         Judgment days = at(own, 15);
         assertThat(days.disposition()).isEqualTo(Disposition.CONFIRMED);
@@ -120,12 +117,16 @@ class SampleScanIntegrationTest {
                 .contains("[CONFIRMED / MEDIUM] SQLI CWE-89  " + MAPPER_XML + ":15")
                 .contains("[CONFIRMED / MEDIUM] XSS CWE-79  " + VIEW_JSP + ":9")
                 .contains("[CONFIRMED / MEDIUM] XSS CWE-79  " + VIEW_JSP + ":16")
-                .contains("[CONFIRMED / MEDIUM] XSS CWE-79  " + PRINT_JSP + ":10");
+                .contains("[CONFIRMED / MEDIUM] XSS CWE-79  " + PRINT_JSP + ":10")
+                .contains("[LIKELY_FALSE_POSITIVE / MEDIUM] XSS CWE-79  " + BOARD + "BoardController.java:37")
+                .contains("[CONFIRMED / MEDIUM] XSS CWE-79  " + AUTH_PREVIEW + ":16");
+        String[] lines = out.toString(StandardCharsets.UTF_8).strip().split("\\R");
+        assertThat(lines[lines.length - 1]).isEqualTo("경고 7건 - CONFIRMED 5, LIKELY_FALSE_POSITIVE 2");
     }
 
     /**
-     * P2-2b-A: ③ 중간 방어. 실제 색인(web.xml + 실제 BootFilterScanner로 읽은 WebConfig.java)으로 확인한다.
-     * 세트 8 경고는 아직 내장 탐지기가 만들지 않으므로(P2-2b-B) 두 preview 위치에 직접 만든다.
+     * P2-2b-A·B: ③ 중간 방어. 실제 색인(web.xml + 실제 BootFilterScanner로 읽은 WebConfig.java)과
+     * 내장 탐지기가 만든 세트 8 경고로 확인한다.
      */
     @Test
     void 중간_방어_근거가_붙고_세트8은_모듈별_필터_등록에_따라_판정이_갈린다() throws IOException {
@@ -139,7 +140,8 @@ class SampleScanIntegrationTest {
         // 기존 판정은 그대로: JSP 경고 3건은 ③ UNKNOWN / WEAK가 붙어도 CONFIRMED, SQLI에는 ③이 없다
         List<Judgment> judgments = ScanRunner.standard(root -> index).judge(index);
         assertThat(judgments).filteredOn(j -> j.alert().category() == Category.XSS
-                        && j.disposition() != Disposition.NOT_OWN_CODE)
+                        && j.disposition() != Disposition.NOT_OWN_CODE
+                        && j.alert().location().display().contains(".jsp:"))
                 .hasSize(3)
                 .allSatisfy(j -> {
                     assertThat(j.disposition()).isEqualTo(Disposition.CONFIRMED);
@@ -149,28 +151,30 @@ class SampleScanIntegrationTest {
         assertThat(judgments).filteredOn(j -> j.alert().category() == Category.SQLI)
                 .allSatisfy(j -> assertThat(j.evidences()).noneMatch(e -> e.axis() == Axis.DEFENSE));
 
-        // 세트 8
-        Map<String, String> paths = Map.of("set8:a", "/board/preview", "set8:b", "/auth/preview");
-        DefenseCollector defense = new DefenseCollector(DefenseCatalog.load(), List.of(
-                (a, i) -> Optional.ofNullable(paths.get(a.id())).map(p -> new OutputSite(p, JspContext.HTML_BODY))));
-        Judgment a = set8(index, defense, new Alert("set8:a", "test:manual", Category.XSS, "CWE-79",
-                new FileLocation(BOARD + "BoardController.java", 37), "preview", "module-a-mvc"));
-        Judgment b = set8(index, defense, new Alert("set8:b", "test:manual", Category.XSS, "CWE-79",
-                new FileLocation("module-b-auth/src/main/java/io/layerscan/sample/auth/AuthPreviewController.java", 16),
-                "preview", "module-b-auth"));
+        // 세트 8: 내장 탐지기(CODE-002 @ResponseBody)가 만든 실제 경고
+        Judgment a = at(judgments, new FileLocation(BOARD + "BoardController.java", 37));
+        assertThat(a.alert().source()).isEqualTo("builtin:CODE-002");
+        assertThat(axis(a, Axis.INPUT_SOURCE).summary()).isEqualTo("요청 값 name");
+        assertThat(axis(a, Axis.OUTPUT_CONTEXT).summary()).isEqualTo("HTML 응답(produces=text/html;charset=UTF-8)에 이스케이프 없이 출력");
+        assertThat(axis(a, Axis.DEFENSE).effect()).isEqualTo(Effect.LOWERS);
+        assertThat(axis(a, Axis.DEFENSE).strength()).isEqualTo(Strength.STRONG);
         assertThat(a.disposition()).isEqualTo(Disposition.LIKELY_FALSE_POSITIVE);
         assertThat(a.confidence()).isEqualTo(Confidence.MEDIUM);
+
+        Judgment b = at(judgments, new FileLocation(AUTH_PREVIEW, 16));
+        assertThat(axis(b, Axis.DEFENSE).effect()).isEqualTo(Effect.RAISES);
+        assertThat(axis(b, Axis.DEFENSE).strength()).isEqualTo(Strength.WEAK);
         assertThat(b.disposition()).isEqualTo(Disposition.CONFIRMED);
+        assertThat(b.confidence()).isEqualTo(Confidence.MEDIUM);
+        assertThat(b.rationale())
+                .isEqualTo("요청 값 name가 HTML 응답(produces=text/html;charset=UTF-8)에 이스케이프 없이 출력. 중간 방어: ③ 근거 참고.");
     }
 
-    private static Judgment set8(ProjectIndex index, DefenseCollector defense, Alert alert) {
-        List<Evidence> evidences = new ArrayList<>();
-        evidences.add(new Evidence(Axis.INPUT_SOURCE, Effect.RAISES, Strength.STRONG, "요청 파라미터 name",
-                alert.location(), ContextScope.LINE, List.of()));
-        evidences.add(new Evidence(Axis.OUTPUT_CONTEXT, Effect.RAISES, Strength.STRONG, "HTML 본문에 출력",
-                alert.location(), ContextScope.FILE, List.of()));
-        evidences.addAll(defense.collect(alert, index));
-        evidences.addAll(new OwnershipCollector().collect(alert, index));
-        return new TriageEngine().triage(alert, evidences);
+    private static Judgment at(List<Judgment> judgments, FileLocation location) {
+        return judgments.stream().filter(j -> j.alert().location().equals(location)).findFirst().orElseThrow();
+    }
+
+    private static Evidence axis(Judgment judgment, Axis axis) {
+        return judgment.evidences().stream().filter(e -> e.axis() == axis).findFirst().orElseThrow();
     }
 }

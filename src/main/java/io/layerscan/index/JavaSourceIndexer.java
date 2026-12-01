@@ -18,13 +18,17 @@ import com.github.javaparser.ast.body.TypeDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.expr.AnnotationExpr;
 import com.github.javaparser.ast.expr.AssignExpr;
+import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
+import com.github.javaparser.ast.expr.LambdaExpr;
 import com.github.javaparser.ast.expr.MemberValuePair;
 import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.NormalAnnotationExpr;
 import com.github.javaparser.ast.expr.SingleMemberAnnotationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
+import com.github.javaparser.ast.stmt.ReturnStmt;
 import com.github.javaparser.ast.type.ClassOrInterfaceType;
 import com.github.javaparser.ast.type.Type;
 
@@ -86,6 +90,7 @@ public final class JavaSourceIndexer {
     }
 
     private final List<MethodNode> methodNodes = new ArrayList<>();
+    private final List<SourceIndex.HandlerInfo> handlers = new ArrayList<>();
     private int unresolvedCalls;
     private int externalCalls;
 
@@ -94,6 +99,7 @@ public final class JavaSourceIndexer {
         typeInfos.clear();
         methodsByOwner.clear();
         methodNodes.clear();
+        handlers.clear();
         unresolvedCalls = 0;
         externalCalls = 0;
         Path root = srcRoot.toAbsolutePath().normalize();
@@ -138,7 +144,7 @@ public final class JavaSourceIndexer {
 
         List<SourceIndex.MethodInfo> methods = new ArrayList<>();
         methodsByOwner.values().forEach(methods::addAll);
-        return new SourceIndex(new ArrayList<>(typeInfos.values()), methods, calls,
+        return new SourceIndex(new ArrayList<>(typeInfos.values()), methods, calls, handlers,
                 new SourceIndex.Stats(files.size(), failures, unresolvedCalls, externalCalls));
     }
 
@@ -181,7 +187,166 @@ public final class JavaSourceIndexer {
                     lineOf(method), method.getEnd().map(p -> p.line).orElse(lineOf(method)));
             owned.add(info);
             methodNodes.add(new MethodNode(method, info, entry));
+            if (isHandler(type, method)) {
+                handlers.add(handlerInfo(type, method, info));
+            }
         }
+    }
+
+    // ---------------------------------------------------------------- 핸들러 (P2-2b-B)
+
+    private static final Set<String> CONTROLLERS = Set.of("Controller", "RestController");
+    private static final Set<String> MAPPINGS = Set.of(
+            "RequestMapping", "GetMapping", "PostMapping", "PutMapping", "DeleteMapping", "PatchMapping");
+
+    private static boolean isHandler(TypeDeclaration<?> type, MethodDeclaration method) {
+        return findAnnotation(type.getAnnotations(), CONTROLLERS).isPresent()
+                && findAnnotation(method.getAnnotations(), MAPPINGS).isPresent();
+    }
+
+    /**
+     * 요청 경로(클래스 @RequestMapping + 메서드 매핑의 value·path 리터럴), 응답 본문 여부, produces, 반환 타입,
+     * return 문을 모은다. 리터럴이 아닌 경로·produces는 null(모름)이다.
+     */
+    private static SourceIndex.HandlerInfo handlerInfo(TypeDeclaration<?> type, MethodDeclaration method,
+                                                       SourceIndex.MethodInfo info) {
+        Optional<AnnotationExpr> classMapping = findAnnotation(type.getAnnotations(), Set.of("RequestMapping"));
+        AnnotationExpr methodMapping = findAnnotation(method.getAnnotations(), MAPPINGS).orElseThrow();
+        // Optional.map은 null 결과를 "없음"으로 바꾸므로 쓰지 않는다 (리터럴이 아닌 클래스 경로 = 모름 = null).
+        String classPath = classMapping.isPresent() ? mappingPath(classMapping.get()) : "";
+        String methodPath = mappingPath(methodMapping);
+        String requestPath = classPath == null || methodPath == null ? null : joinPath(classPath, methodPath);
+
+        boolean responseBody = findAnnotation(method.getAnnotations(), Set.of("ResponseBody")).isPresent()
+                || findAnnotation(type.getAnnotations(), Set.of("RestController", "ResponseBody")).isPresent();
+
+        String produces = literals(memberValue(methodMapping, "produces"));
+        if (produces == null && classMapping.isPresent()) {
+            produces = literals(memberValue(classMapping.get(), "produces"));
+        }
+
+        Set<String> params = new LinkedHashSet<>();
+        info.params().forEach(p -> params.add(p.name()));
+        List<SourceIndex.ReturnPoint> returns = new ArrayList<>();
+        for (ReturnStmt statement : method.findAll(ReturnStmt.class)) {
+            if (statement.getExpression().isEmpty() || !directlyIn(statement, method)) {
+                continue;
+            }
+            Expression expression = statement.getExpression().get();
+            List<String> used = new ArrayList<>();
+            for (NameExpr name : expression.findAll(NameExpr.class)) {
+                if (params.contains(name.getNameAsString()) && !used.contains(name.getNameAsString())) {
+                    used.add(name.getNameAsString());
+                }
+            }
+            List<String> direct = new ArrayList<>();
+            directParams(expression, params, direct);
+            returns.add(new SourceIndex.ReturnPoint(lineOf(statement), expression.toString(), used, direct));
+        }
+        return new SourceIndex.HandlerInfo(info, requestPath, responseBody, produces, method.getType().asString(),
+                returns);
+    }
+
+    /** return 문이 그 메서드 본문에 바로 속하는가 (람다·익명 클래스 안의 return은 아님). */
+    private static boolean directlyIn(Node node, MethodDeclaration method) {
+        Node current = node.getParentNode().orElse(null);
+        while (current != null && current != method) {
+            if (current instanceof LambdaExpr || current instanceof MethodDeclaration) {
+                return false;
+            }
+            current = current.getParentNode().orElse(null);
+        }
+        return current == method;
+    }
+
+    /** 가공 없이 나오는 파라미터: 식 전체이거나 + 연결의 항 (괄호 포함). */
+    private static void directParams(Expression expression, Set<String> params, List<String> out) {
+        if (expression.isEnclosedExpr()) {
+            directParams(expression.asEnclosedExpr().getInner(), params, out);
+        } else if (expression.isNameExpr()) {
+            String name = expression.asNameExpr().getNameAsString();
+            if (params.contains(name) && !out.contains(name)) {
+                out.add(name);
+            }
+        } else if (expression.isBinaryExpr() && expression.asBinaryExpr().getOperator() == BinaryExpr.Operator.PLUS) {
+            directParams(expression.asBinaryExpr().getLeft(), params, out);
+            directParams(expression.asBinaryExpr().getRight(), params, out);
+        }
+    }
+
+    private static Optional<AnnotationExpr> findAnnotation(NodeList<AnnotationExpr> annotations, Set<String> names) {
+        for (AnnotationExpr annotation : annotations) {
+            if (names.contains(annotation.getName().getIdentifier())) {
+                return Optional.of(annotation);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** 매핑 어노테이션의 경로: 단일 값 또는 value·path 속성. 속성이 없으면 "", 리터럴이 아니면 null. */
+    private static String mappingPath(AnnotationExpr mapping) {
+        Expression value = memberValue(mapping, "value");
+        if (value == null) {
+            value = memberValue(mapping, "path");
+        }
+        if (value == null) {
+            return "";
+        }
+        if (value.isStringLiteralExpr()) {
+            return value.asStringLiteralExpr().asString();
+        }
+        if (value.isArrayInitializerExpr() && value.asArrayInitializerExpr().getValues().size() == 1
+                && value.asArrayInitializerExpr().getValues().get(0).isStringLiteralExpr()) {
+            return value.asArrayInitializerExpr().getValues().get(0).asStringLiteralExpr().asString();
+        }
+        return null;
+    }
+
+    /** 어노테이션 속성값. 단일 값 어노테이션은 "value"로 본다. 없으면 null. */
+    private static Expression memberValue(AnnotationExpr annotation, String key) {
+        if (annotation instanceof SingleMemberAnnotationExpr single) {
+            return key.equals("value") ? single.getMemberValue() : null;
+        }
+        if (annotation instanceof NormalAnnotationExpr normal) {
+            for (MemberValuePair pair : normal.getPairs()) {
+                if (pair.getNameAsString().equals(key)) {
+                    return pair.getValue();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 문자열 리터럴 또는 리터럴 배열이면 ", "로 이은 값, 아니면 null. */
+    private static String literals(Expression value) {
+        if (value == null) {
+            return null;
+        }
+        if (value.isStringLiteralExpr()) {
+            return value.asStringLiteralExpr().asString();
+        }
+        if (value.isArrayInitializerExpr()) {
+            List<String> parts = new ArrayList<>();
+            for (Expression element : value.asArrayInitializerExpr().getValues()) {
+                if (!element.isStringLiteralExpr()) {
+                    return null;
+                }
+                parts.add(element.asStringLiteralExpr().asString());
+            }
+            return parts.isEmpty() ? null : String.join(", ", parts);
+        }
+        return null;
+    }
+
+    /** "/board" + "/preview" → "/board/preview". 둘 다 비면 "/". */
+    static String joinPath(String classPath, String methodPath) {
+        String left = classPath.isEmpty() ? "" : (classPath.startsWith("/") ? classPath : "/" + classPath);
+        if (left.endsWith("/")) {
+            left = left.substring(0, left.length() - 1);
+        }
+        String right = methodPath.isEmpty() ? "" : (methodPath.startsWith("/") ? methodPath : "/" + methodPath);
+        String joined = left + right;
+        return joined.isEmpty() ? "/" : joined;
     }
 
     private static List<ClassOrInterfaceType> superTypesOf(TypeDeclaration<?> type) {

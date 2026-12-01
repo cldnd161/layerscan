@@ -5,7 +5,7 @@ import io.layerscan.evidence.DefenseCatalog;
 import io.layerscan.evidence.OutputSite;
 import io.layerscan.evidence.OwnershipCollector;
 import io.layerscan.index.FilterIndex;
-import io.layerscan.index.JspContext;
+import io.layerscan.index.OutputContext;
 import io.layerscan.index.JspIndex;
 import io.layerscan.index.MapperXmlIndex;
 import io.layerscan.index.ModuleLocator;
@@ -68,7 +68,7 @@ class SampleSet8DefenseTest {
                 new MapperXmlIndex(List.of(), List.of(), 0, List.of()), new ModuleLocator(ROOT),
                 JspIndex.empty(), filters);
         OutputSite.Resolver set8 = (a, i) -> Optional.ofNullable(REQUEST_PATHS.get(a.id()))
-                .map(p -> new OutputSite(p, JspContext.HTML_BODY));
+                .map(p -> new OutputSite(p, OutputContext.HTML_BODY));
 
         List<Evidence> evidences = new ArrayList<>();
         evidences.add(new Evidence(Axis.INPUT_SOURCE, Effect.RAISES, Strength.STRONG,

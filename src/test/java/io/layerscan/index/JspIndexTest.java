@@ -27,19 +27,19 @@ class JspIndexTest {
         assertThat(points())
                 .extracting(OutputPoint::line, OutputPoint::raw, OutputPoint::context)
                 .containsExactly(
-                        tuple(5, "${param.oldTitle}", JspContext.HTML_COMMENT),
-                        tuple(8, "${param.title}", JspContext.HTML_BODY),
-                        tuple(11, "${param.keyword}", JspContext.SCRIPT_STRING),
-                        tuple(12, "${param.page}", JspContext.SCRIPT_CODE),
-                        tuple(14, "${param.mode}", JspContext.SCRIPT_STRING),
-                        tuple(18, "${param.cssClass}", JspContext.HTML_ATTR),
-                        tuple(18, "${param.body}", JspContext.HTML_BODY),
-                        tuple(19, "${param.no}", JspContext.URL_OR_EVENT_ATTR),
-                        tuple(19, "${param.target}", JspContext.URL_OR_EVENT_ATTR),
-                        tuple(23, "<%= request.getParameter(\"raw\") %>", JspContext.HTML_BODY),
-                        tuple(24, "${param.inline}", JspContext.SCRIPT_STRING),
-                        tuple(24, "${param.after}", JspContext.HTML_BODY),
-                        tuple(26, "${item.name}", JspContext.HTML_BODY));
+                        tuple(5, "${param.oldTitle}", OutputContext.HTML_COMMENT),
+                        tuple(8, "${param.title}", OutputContext.HTML_BODY),
+                        tuple(11, "${param.keyword}", OutputContext.SCRIPT_STRING),
+                        tuple(12, "${param.page}", OutputContext.SCRIPT_CODE),
+                        tuple(14, "${param.mode}", OutputContext.SCRIPT_STRING),
+                        tuple(18, "${param.cssClass}", OutputContext.HTML_ATTR),
+                        tuple(18, "${param.body}", OutputContext.HTML_BODY),
+                        tuple(19, "${param.no}", OutputContext.URL_OR_EVENT_ATTR),
+                        tuple(19, "${param.target}", OutputContext.URL_OR_EVENT_ATTR),
+                        tuple(23, "<%= request.getParameter(\"raw\") %>", OutputContext.HTML_BODY),
+                        tuple(24, "${param.inline}", OutputContext.SCRIPT_STRING),
+                        tuple(24, "${param.after}", OutputContext.HTML_BODY),
+                        tuple(26, "${item.name}", OutputContext.HTML_BODY));
     }
 
     @Test
@@ -79,7 +79,7 @@ class JspIndexTest {
                 });
         // 24행: 같은 줄의 </script> 뒤 <span> 안은 다시 HTML 본문이다
         assertThat(points).filteredOn(p -> p.line() == 24).extracting(OutputPoint::context)
-                .containsExactly(JspContext.SCRIPT_STRING, JspContext.HTML_BODY);
+                .containsExactly(OutputContext.SCRIPT_STRING, OutputContext.HTML_BODY);
     }
 
     @Test
@@ -88,7 +88,7 @@ class JspIndexTest {
 
         assertThat(points).singleElement().satisfies(p -> {
             assertThat(p.line()).isEqualTo(2);
-            assertThat(p.context()).isEqualTo(JspContext.HTML_BODY);
+            assertThat(p.context()).isEqualTo(OutputContext.HTML_BODY);
         });
     }
 
@@ -97,7 +97,7 @@ class JspIndexTest {
         List<OutputPoint> points = parse("<script>\n// it's a note\nvar a = ${param.a};\n/* \"x */ var b = '${param.b}';\n</script>");
 
         assertThat(points).extracting(OutputPoint::context)
-                .containsExactly(JspContext.SCRIPT_CODE, JspContext.SCRIPT_STRING);
+                .containsExactly(OutputContext.SCRIPT_CODE, OutputContext.SCRIPT_STRING);
     }
 
     @Test
@@ -107,7 +107,7 @@ class JspIndexTest {
 
         assertThat(points).singleElement().satisfies(p -> {
             assertThat(p.raw()).isEqualTo("${param.page}");
-            assertThat(p.context()).isEqualTo(JspContext.URL_OR_EVENT_ATTR);
+            assertThat(p.context()).isEqualTo(OutputContext.URL_OR_EVENT_ATTR);
             assertThat(p.detail()).isEqualTo("<a> 태그의 href 속성값");
         });
     }
@@ -115,7 +115,7 @@ class JspIndexTest {
     @Test
     void 태그_안의_속성값이_아닌_EL도_속성_맥락이다() {
         assertThat(parse("<input type=\"checkbox\" ${param.checked}>")).singleElement()
-                .extracting(OutputPoint::context).isEqualTo(JspContext.HTML_ATTR);
+                .extracting(OutputPoint::context).isEqualTo(OutputContext.HTML_ATTR);
     }
 
     // ------------------------------------------------------------ c:out escapeXml (11/2 검수 제안 1)
@@ -132,11 +132,11 @@ class JspIndexTest {
         assertThat(points)
                 .extracting(OutputPoint::line, OutputPoint::raw, OutputPoint::context, OutputPoint::dynamicEscape)
                 .containsExactly(
-                        tuple(1, "${param.a}", JspContext.HTML_BODY, false),
-                        tuple(2, "${param.b}", JspContext.HTML_BODY, false),
-                        tuple(3, "${param.c}", JspContext.HTML_BODY, false),
-                        tuple(4, "${param.d}", JspContext.SCRIPT_STRING, false),
-                        tuple(5, "${param.e}", JspContext.HTML_ATTR, false));
+                        tuple(1, "${param.a}", OutputContext.HTML_BODY, false),
+                        tuple(2, "${param.b}", OutputContext.HTML_BODY, false),
+                        tuple(3, "${param.c}", OutputContext.HTML_BODY, false),
+                        tuple(4, "${param.d}", OutputContext.SCRIPT_STRING, false),
+                        tuple(5, "${param.e}", OutputContext.HTML_ATTR, false));
         assertThat(points.get(0).detail()).isEqualTo("c:out escapeXml=\"false\"");
         assertThat(points.get(3).detail()).startsWith("<script> 블록(4행~) 안의 작은따옴표 문자열, c:out escapeXml");
     }
@@ -175,8 +175,8 @@ class JspIndexTest {
 
         assertThat(points).extracting(OutputPoint::line, OutputPoint::raw, OutputPoint::context)
                 .containsExactly(
-                        tuple(1, "${param.author}", JspContext.HTML_COMMENT),
-                        tuple(4, "${param.after}", JspContext.HTML_BODY));
+                        tuple(1, "${param.author}", OutputContext.HTML_COMMENT),
+                        tuple(4, "${param.after}", OutputContext.HTML_BODY));
     }
 
     // ------------------------------------------------------------ </script 처리 (11/2 검수 결정 4)
@@ -187,7 +187,7 @@ class JspIndexTest {
 
         assertThat(points).singleElement().satisfies(p -> {
             assertThat(p.raw()).isEqualTo("${param.x}");
-            assertThat(p.context()).isEqualTo(JspContext.HTML_BODY);
+            assertThat(p.context()).isEqualTo(OutputContext.HTML_BODY);
         });
     }
 }
