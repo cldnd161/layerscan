@@ -47,10 +47,11 @@ public final class LayerscanCli implements Runnable {
         @Option(names = "--src", paramLabel = "<dir>", description = "소스 코드 디렉터리")
         Path src;
 
-        @Option(names = "--deploy", paramLabel = "<dir>", description = "배포 폴더")
+        @Option(names = "--deploy", paramLabel = "<dir>",
+                description = "배포 폴더 (웹서버 문서 루트로 본다: 이 폴더 기준 상대 경로가 요청 URL)")
         Path deploy;
 
-        @Option(names = "--nginx", paramLabel = "<conf>", description = "nginx 설정 파일")
+        @Option(names = "--nginx", paramLabel = "<conf>", description = "--deploy 폴더를 서빙하는 nginx 설정 파일")
         Path nginx;
 
         @Option(names = "--target", paramLabel = "<url>", description = "실행 중인 샘플 앱 주소 (localhost만)")
@@ -62,7 +63,7 @@ public final class LayerscanCli implements Runnable {
         @Override
         public Integer call() {
             ScanInputs inputs = new ScanInputs(src, deploy, nginx, target, importFile);
-            // 지금은 --src(CODE-001)만 처리한다. 나머지 입력은 받기만 하고 경고를 내지 않는다.
+            // --src(소스)와 --deploy(+ --nginx)를 처리한다. --target·--import는 아직 받기만 한다.
             return ScanRunner.standard(new DefaultProjectIndexer()).scan(inputs, System.out, System.err);
         }
     }

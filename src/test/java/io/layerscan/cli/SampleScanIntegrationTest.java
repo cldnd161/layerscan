@@ -122,6 +122,47 @@ class SampleScanIntegrationTest {
                 .contains("[CONFIRMED / MEDIUM] XSS CWE-79  " + AUTH_PREVIEW + ":16");
         String[] lines = out.toString(StandardCharsets.UTF_8).strip().split("\\R");
         assertThat(lines[lines.length - 1]).isEqualTo("경고 7건 - CONFIRMED 5, LIKELY_FALSE_POSITIVE 2");
+        // --deploy가 없으면 DEP 경고도 배포 요약 줄도 없다 (P3)
+        assertThat(out.toString(StandardCharsets.UTF_8)).doesNotContain("ARTIFACT").doesNotContain("배포:");
+    }
+
+    /** P3 세트 5: 기존 7건 + legacy 백업 zip (CONFIRMED). */
+    @Test
+    void deploy_legacy를_더하면_8건이고_백업_zip은_CONFIRMED() {
+        Path legacy = ROOT.resolve("deploy/legacy");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        int code = ScanRunner.standard(new DefaultProjectIndexer()).scan(
+                new ScanInputs(ROOT, legacy, legacy.resolve("nginx.conf"), null, null),
+                new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream()));
+
+        String text = out.toString(StandardCharsets.UTF_8);
+        assertThat(code).isEqualTo(ScanRunner.EXIT_CONFIRMED);
+        assertThat(text)
+                .contains("[CONFIRMED / MEDIUM] ARTIFACT CWE-530  deploy/legacy/static/backup_20240115.zip\n")
+                .doesNotContain("old-lib.js").doesNotContain("app.js  ");
+        String[] lines = text.strip().split("\\R");
+        assertThat(lines[lines.length - 1]).isEqualTo("경고 8건 - CONFIRMED 6, LIKELY_FALSE_POSITIVE 2");
+    }
+
+    /** P3 세트 5: 기존 7건 + hardened 백업 zip (CONTROLLED_ELSEWHERE) + app.js.gz (LIKELY_FALSE_POSITIVE). */
+    @Test
+    void deploy_hardened를_더하면_9건이고_zip은_CONTROLLED_ELSEWHERE_gz는_LIKELY_FALSE_POSITIVE() {
+        Path hardened = ROOT.resolve("deploy/hardened");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        int code = ScanRunner.standard(new DefaultProjectIndexer()).scan(
+                new ScanInputs(ROOT, hardened, hardened.resolve("nginx.conf"), null, null),
+                new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream()));
+
+        String text = out.toString(StandardCharsets.UTF_8);
+        assertThat(code).isEqualTo(ScanRunner.EXIT_CONFIRMED);
+        assertThat(text)
+                .contains("[CONTROLLED_ELSEWHERE / MEDIUM] ARTIFACT CWE-530  deploy/hardened/static/backup_20240115.zip\n")
+                .contains("[LIKELY_FALSE_POSITIVE / HIGH] ARTIFACT CWE-530  deploy/hardened/static/js/app.js.gz\n");
+        String[] lines = text.strip().split("\\R");
+        assertThat(lines[lines.length - 1])
+                .isEqualTo("경고 9건 - CONFIRMED 5, LIKELY_FALSE_POSITIVE 3, CONTROLLED_ELSEWHERE 1");
     }
 
     /**

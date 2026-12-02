@@ -3,6 +3,7 @@ package io.layerscan.evidence;
 import io.layerscan.index.ProjectIndex;
 import io.layerscan.model.Alert;
 import io.layerscan.model.Axis;
+import io.layerscan.model.Category;
 import io.layerscan.model.ContextScope;
 import io.layerscan.model.Effect;
 import io.layerscan.model.Evidence;
@@ -19,6 +20,7 @@ import java.util.List;
  *   <li>{@code src/main/} 아래 → RAISES / WEAK</li>
  * </ul>
  * 파일이 아닌 위치(URL)는 이 축으로 판단하지 않는다.
+ * 배포 파일 경고(ARTIFACT)는 {@link ArtifactOwnershipCollector}가 맡는다 (경로 규칙 "src/main/"이 맞지 않음).
  */
 public final class OwnershipCollector implements EvidenceCollector {
 
@@ -27,7 +29,7 @@ public final class OwnershipCollector implements EvidenceCollector {
 
     @Override
     public List<Evidence> collect(Alert alert, ProjectIndex index) {
-        if (!(alert.location() instanceof FileLocation location)) {
+        if (alert.category() == Category.ARTIFACT || !(alert.location() instanceof FileLocation location)) {
             return List.of();
         }
         String path = "/" + location.path();

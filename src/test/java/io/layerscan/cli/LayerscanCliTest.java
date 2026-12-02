@@ -25,6 +25,18 @@ class LayerscanCliTest {
     }
 
     @Test
+    void deploy와_nginx_옵션으로_세트5_legacy를_돌리면_CONFIRMED가_있어_종료코드_1() {
+        assertThat(LayerscanCli.execute("scan", "--deploy", "samples/vuln-groupware/deploy/legacy",
+                "--nginx", "samples/vuln-groupware/deploy/legacy/nginx.conf")).isEqualTo(1);
+    }
+
+    @Test
+    void nginx만_주면_종료코드_2() {
+        assertThat(LayerscanCli.execute("scan", "--nginx", "samples/vuln-groupware/deploy/legacy/nginx.conf"))
+                .isEqualTo(2);
+    }
+
+    @Test
     void src만_주면_경고_0건으로_종료코드_0(@TempDir Path src) {
         assertThat(LayerscanCli.execute("scan", "--src", src.toString())).isEqualTo(0);
     }

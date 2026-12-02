@@ -101,6 +101,27 @@ class ScanRunnerScanTest {
     }
 
     @Test
+    void src와_deploy가_모두_없거나_nginx만_있거나_경로가_없으면_색인하지_않고_종료코드_2() {
+        ProjectIndexer never = root -> {
+            throw new AssertionError("색인하면 안 된다");
+        };
+        Path legacy = Path.of("samples/vuln-groupware/deploy/legacy");
+
+        int targetOnly = scan(never, new ScanInputs(null, null, null, "http://localhost:8080", null));
+        int nginxOnly = scan(never, new ScanInputs(null, null, legacy.resolve("nginx.conf"), null, null));
+        int noDeploy = scan(never, new ScanInputs(null, Path.of("no-such-deploy-dir"), null, null, null));
+        int noNginx = scan(never, new ScanInputs(null, legacy, Path.of("no-such.conf"), null, null));
+
+        assertThat(List.of(targetOnly, nginxOnly, noDeploy, noNginx)).containsOnly(ScanRunner.EXIT_ERROR);
+        assertThat(err.toString(StandardCharsets.UTF_8))
+                .contains("--src 또는 --deploy가 필요하다")
+                .contains("--nginx는 --deploy와 함께 써야 한다")
+                .contains("--deploy 폴더가 없다")
+                .contains("--nginx 파일이 없다");
+        assertThat(out.toString(StandardCharsets.UTF_8)).isEmpty();
+    }
+
+    @Test
     void 입력이_없으면_색인하지_않고_종료코드_2() {
         int code = scan(root -> {
             throw new AssertionError("색인하면 안 된다");
