@@ -15,6 +15,7 @@ import io.layerscan.model.Effect;
 import io.layerscan.model.Evidence;
 import io.layerscan.model.FileLocation;
 import io.layerscan.model.Strength;
+import io.layerscan.model.TraceStep;
 
 import java.util.List;
 import java.util.Optional;
@@ -50,9 +51,14 @@ public final class ArtifactOwnershipCollector implements EvidenceCollector {
             String original = file.fileName().substring(0, file.fileName().length() - ".gz".length());
             if (!original.isEmpty() && deploy.contains(file.sibling(original))
                     && ArtifactKind.classify(original).isEmpty()) {
+                Optional<Directive> gzip = gzipStatic(deploy.nginx(), "/" + file.sibling(original));
                 String summary = "원본 " + original + " 옆의 사전 압축본"
-                        + gzipStatic(deploy.nginx(), "/" + file.sibling(original));
-                return List.of(evidence(Effect.LOWERS, Strength.STRONG, summary, location));
+                        + gzip.map(d -> " (nginx " + d.text().replace(";", "") + ")").orElse("");
+                // gzip_static 위치는 근거 위치(이 파일)와 다르므로 요약이 아니라 trace에 둔다 (12/3 위치 정리).
+                List<TraceStep> trace = gzip.map(d -> List.of(new TraceStep(
+                        new FileLocation(deploy.nginx().path(), d.line()), d.text()))).orElse(List.of());
+                return List.of(new Evidence(Axis.OWNERSHIP, Effect.LOWERS, Strength.STRONG, summary, location,
+                        ContextScope.DEPLOY, trace));
             }
         }
         if (kind.get().highRisk()) {
@@ -67,19 +73,15 @@ public final class ArtifactOwnershipCollector implements EvidenceCollector {
         return List.of(evidence(Effect.RAISES, Strength.WEAK, "용도를 알 수 없는 압축 파일", location));
     }
 
-    /** 원본 URL을 서빙하는 location에 gzip_static on(또는 always)이 적용되면 덧붙일 문구. */
-    private static String gzipStatic(NginxConfig nginx, String originalUrl) {
+    /** 원본 URL을 서빙하는 location에 적용되는 gzip_static on(또는 always) 지시어. */
+    private static Optional<Directive> gzipStatic(NginxConfig nginx, String originalUrl) {
         if (nginx == null || nginx.error() != null || nginx.servers().isEmpty()) {
-            return "";
+            return Optional.empty();
         }
         NginxConfig.Server server = nginx.servers().get(0);
         Selection selection = NginxConfig.select(server, originalUrl);
-        Optional<Directive> directive = nginx.effective("gzip_static", server, selection.location());
-        if (directive.isPresent() && !"off".equals(directive.get().arg(0))) {
-            return " (nginx " + directive.get().text().replace(";", "") + " @ " + nginx.fileName() + ":"
-                    + directive.get().line() + ")";
-        }
-        return "";
+        return nginx.effective("gzip_static", server, selection.location())
+                .filter(d -> !"off".equals(d.arg(0)));
     }
 
     private static Evidence evidence(Effect effect, Strength strength, String summary, FileLocation location) {

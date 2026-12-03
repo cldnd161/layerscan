@@ -23,11 +23,14 @@ import io.layerscan.model.Disposition;
 import io.layerscan.model.Evidence;
 import io.layerscan.model.Judgment;
 import io.layerscan.report.ConsoleReporter;
+import io.layerscan.report.SarifReporter;
 import io.layerscan.triage.TriageEngine;
 
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,6 +54,7 @@ public final class ScanRunner {
 
     private final TriageEngine engine;
     private final ConsoleReporter reporter;
+    private final SarifReporter sarif = new SarifReporter();
     private final ProjectIndexer indexer;
     private final List<Detector> detectors;
     private final List<EvidenceCollector> collectors;
@@ -101,6 +105,19 @@ public final class ScanRunner {
      * 둘 다 없으면 종료 코드 2다. --target·--import는 아직 받기만 한다.
      */
     public int scan(ScanInputs inputs, PrintStream out, PrintStream err) {
+        return scan(inputs, OutputOptions.DEFAULT, out, err);
+    }
+
+    /**
+     * {@link #scan(ScanInputs, PrintStream, PrintStream)}에 출력 형식을 더한 것. 판단과 종료 코드는 형식과 상관없이 같다.
+     * <ul>
+     *   <li>콘솔: 색인·배포 요약 줄 + 빈 줄 + 리포트. {@code --output}이 있으면 이 내용을 그대로 파일에 쓴다.</li>
+     *   <li>SARIF: JSON만 결과로 쓴다. 요약 줄은 결과가 표준 출력이면 표준 오류로, 파일이면 표준 출력으로 보낸다
+     *       (표준 출력을 그대로 SARIF 파일로 받을 수 있게).</li>
+     *   <li>{@code --output}으로 파일을 쓰면 표준 출력에 "결과 저장: <파일>"을 남긴다.</li>
+     * </ul>
+     */
+    public int scan(ScanInputs inputs, OutputOptions options, PrintStream out, PrintStream err) {
         if (inputs.isEmpty()) {
             err.println(NO_INPUT);
             return EXIT_ERROR;
@@ -126,6 +143,13 @@ public final class ScanRunner {
             return EXIT_ERROR;
         }
 
+        if (options.output() != null && Files.isDirectory(options.output())) {
+            err.println("--output은 파일이어야 한다 (폴더가 주어짐): " + options.output());
+            return EXIT_ERROR;
+        }
+
+        // 색인·배포 요약 줄. 형식에 따라 보낼 곳이 달라 모아 두었다가 쓴다.
+        List<String> notes = new ArrayList<>();
         ProjectIndex index = null;
         if (inputs.src() != null) {
             if (indexer == null) {
@@ -138,7 +162,7 @@ public final class ScanRunner {
                 err.println("소스를 읽지 못했다: " + e.getMessage());
                 return EXIT_ERROR;
             }
-            out.println(indexSummary(index));
+            notes.add(indexSummary(index));
         }
         if (inputs.deploy() != null) {
             DeployIndex deploy;
@@ -153,12 +177,54 @@ public final class ScanRunner {
                         DeployIndex.displayPath(inputs.nginx(), inputs.src())));
             }
             index = index == null ? ProjectIndex.deployOnly(deploy) : index.withDeploy(deploy);
-            out.println(deploySummary(deploy));
+            notes.add(deploySummary(deploy));
         }
-        out.println();
         List<Judgment> judgments = judge(index);
-        reporter.report(judgments, out);
-        return exitCodeFor(judgments);
+        int code = exitCodeFor(judgments);
+
+        if (options.output() == null) {
+            if (options.format() == OutputOptions.Format.SARIF) {
+                notes.forEach(err::println);
+            }
+            write(judgments, notes, options, out);
+            return code;
+        }
+        try {
+            Path parent = options.output().toAbsolutePath().getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            try (PrintStream file = new PrintStream(Files.newOutputStream(options.output()), false,
+                    StandardCharsets.UTF_8)) {
+                write(judgments, notes, options, file);
+                if (file.checkError()) {
+                    throw new IOException("쓰기 실패");
+                }
+            }
+        } catch (IOException e) {
+            err.println("결과 파일을 쓰지 못했다: " + options.output() + " (" + e.getMessage() + ")");
+            return EXIT_ERROR;
+        }
+        if (options.format() == OutputOptions.Format.SARIF) {
+            notes.forEach(out::println);
+        }
+        out.println("결과 저장: " + options.output());
+        return code;
+    }
+
+    /** 결과 본문을 쓴다. 콘솔이면 요약 줄 + 빈 줄 + 리포트(--plain이면 목록만), SARIF면 JSON만. */
+    private void write(List<Judgment> judgments, List<String> notes, OutputOptions options, PrintStream dest) {
+        if (options.format() == OutputOptions.Format.SARIF) {
+            sarif.report(judgments, options.plain(), dest);
+            return;
+        }
+        notes.forEach(dest::println);
+        dest.println();
+        if (options.plain()) {
+            reporter.reportPlain(judgments, dest);
+        } else {
+            reporter.report(judgments, dest);
+        }
     }
 
     /** 색인 하나에 탐지기 → 수집기 → 판단을 돌린다. */

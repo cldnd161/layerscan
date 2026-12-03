@@ -36,7 +36,7 @@ class XssRulesTest {
     private static final Evidence JSON = ev(Axis.OUTPUT_CONTEXT, Effect.LOWERS, Strength.STRONG,
             "@ResponseBody JSON 응답");
     private static final Evidence FILTER = ev(Axis.DEFENSE, Effect.LOWERS, Strength.STRONG,
-            "모듈 app에 XSS 필터 CommonXssFilter 등록 (app/WEB-INF/web.xml:39), 범위 /board/*");
+            "모듈 app에 XSS 필터 CommonXssFilter 등록, 범위 /board/*");
     private static final Evidence WEAK_FILTER = ev(Axis.DEFENSE, Effect.LOWERS, Strength.WEAK,
             "모듈 app에 XSS 필터 CommonXssFilter 등록, 범위 /* - 맥락에 맞지 않을 수 있는 방어 (script 안 JS 문자열)");
     private static final Evidence BODY = ev(Axis.OUTPUT_CONTEXT, Effect.RAISES, Strength.STRONG,
@@ -122,7 +122,7 @@ class XssRulesTest {
         assertThat(d.rule()).isEqualTo("2-2");
         assertThat(d.disposition()).isEqualTo(Disposition.LIKELY_FALSE_POSITIVE);
         assertThat(d.confidence()).isEqualTo(Confidence.MEDIUM);
-        assertThat(d.rationale()).startsWith("모듈 app에 XSS 필터 CommonXssFilter 등록")
+        assertThat(d.rationale()).startsWith("모듈 app에 XSS 필터 CommonXssFilter 등록, 범위 /board/* (a/view.jsp:9). ")
                 .contains("필터 구현 내용은 확인하지 않았다");
     }
 

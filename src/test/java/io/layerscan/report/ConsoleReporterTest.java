@@ -165,4 +165,31 @@ class ConsoleReporterTest {
         assertThat(text).contains("    - ⑤ 코드 소유 | 위험 올림 | 약 | 프로젝트 설정: 판단 대상인 자사 소스 (src/main/)\n")
                 .contains("요청 파라미터 days  @ BoardController.java:28\n");
     }
+
+    @Test
+    void plain은_위치_규칙_메시지만_쓰고_요약은_개수만() {
+        Alert withModule = new Alert("CODE-002:a/view.jsp:9:5", "builtin:CODE-002", Category.XSS, "CWE-79",
+                new FileLocation("a/view.jsp", 9), "JSP가 ${param.title}를 이스케이프 없이 출력한다", "module-a");
+        Evidence output = new Evidence(Axis.OUTPUT_CONTEXT, Effect.RAISES, Strength.STRONG, "HTML 본문",
+                withModule.location(), ContextScope.LINE, List.of());
+        Judgment judgment = new Judgment(withModule, Disposition.CONFIRMED, Confidence.MEDIUM, List.of(output),
+                "소명", null);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        reporter.reportPlain(List.of(judgment), new PrintStream(bytes, true, StandardCharsets.UTF_8));
+
+        String n = System.lineSeparator();
+        assertThat(bytes.toString(StandardCharsets.UTF_8)).isEqualTo(
+                "[CWE-79] XSS  a/view.jsp:9\n  CODE-002 JSP가 ${param.title}를 이스케이프 없이 출력한다\n" + n
+                        + "경고 1건" + n);
+    }
+
+    @Test
+    void 함정_plain은_CWE가_없어도_빈_대괄호를_쓰지_않고_모듈을_숨긴다() {
+        Alert noCwe = new Alert("rule.x:a.jsp:3", "sarif:semgrep", Category.OTHER, null,
+                new FileLocation("a.jsp", 3), "외부 경고", "module-a");
+
+        assertThat(reporter.formatPlain(noCwe)).isEqualTo("OTHER  a.jsp:3\n  rule.x 외부 경고\n")
+                .doesNotContain("[").doesNotContain("module-a");
+    }
 }

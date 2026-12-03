@@ -92,8 +92,8 @@ class SampleSet8DefenseTest {
         Evidence defense = defense(judgment);
         assertThat(defense.effect()).isEqualTo(Effect.LOWERS);
         assertThat(defense.strength()).isEqualTo(Strength.STRONG);
-        assertThat(defense.summary()).isEqualTo("모듈 module-a-mvc에 XSS 필터 CommonXssFilter 등록 "
-                + "(module-a-mvc/src/main/webapp/WEB-INF/web.xml:39), 범위 /board/*");
+        assertThat(defense.summary()).isEqualTo("모듈 module-a-mvc에 XSS 필터 CommonXssFilter 등록, 범위 /board/*");
+        assertThat(defense.location().display()).isEqualTo("module-a-mvc/src/main/webapp/WEB-INF/web.xml:39");
         assertThat(judgment.disposition()).isEqualTo(Disposition.LIKELY_FALSE_POSITIVE);
         assertThat(judgment.confidence()).isEqualTo(Confidence.MEDIUM);
     }

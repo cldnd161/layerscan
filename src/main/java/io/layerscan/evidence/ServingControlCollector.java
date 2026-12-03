@@ -16,6 +16,7 @@ import io.layerscan.model.Effect;
 import io.layerscan.model.Evidence;
 import io.layerscan.model.FileLocation;
 import io.layerscan.model.Strength;
+import io.layerscan.model.TraceStep;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,23 +60,29 @@ public final class ServingControlCollector implements EvidenceCollector {
 
         Server server = nginx.servers().get(0);
         Evidence evidence = decide(nginx, server, file.get().url());
+        // 강도를 낮추는 이유. 다른 줄의 위치는 요약이 아니라 trace에 둔다 (12/3 위치 정리).
         List<String> caveats = new ArrayList<>();
+        List<TraceStep> trace = new ArrayList<>(evidence.trace());
         if (nginx.servers().size() > 1) {
             caveats.add("server 블록 " + nginx.servers().size() + "개 중 첫 번째만 봄");
         }
         for (Directive include : nginx.includes()) {
-            caveats.add("include " + include.arg(0) + "(" + nginx.fileName() + ":" + include.line() + ")를 읽지 않음");
+            caveats.add("include " + include.arg(0) + "를 읽지 않음");
+            trace.add(new TraceStep(new FileLocation(nginx.path(), include.line()), include.text() + " (읽지 않음)"));
         }
         if (caveats.isEmpty()) {
             return List.of(evidence);
         }
         return List.of(new Evidence(Axis.CONTROL, evidence.effect(), Strength.WEAK,
                 evidence.summary() + " - " + String.join(", ", caveats), evidence.location(), ContextScope.DEPLOY,
-                List.of()));
+                trace));
     }
 
+    /**
+     * 근거 요약에는 위치를 넣지 않는다. 근거 위치(고른 location 줄)는 {@link Evidence#location()}에,
+     * 상위 블록에서 상속한 지시어의 위치는 trace에 둔다. 소명 초안은 규칙표가 위치를 붙인다.
+     */
     private static Evidence decide(NginxConfig nginx, Server server, String url) {
-        String file = nginx.fileName();
         Selection selection = NginxConfig.select(server, url);
         if (selection.undecidable() != null) {
             Location bad = selection.undecidable();
@@ -88,7 +95,6 @@ public final class ServingControlCollector implements EvidenceCollector {
                     new FileLocation(nginx.path(), server.line()));
         }
         FileLocation at = new FileLocation(nginx.path(), location.line());
-        String where = " @ " + file + ":" + location.line();
         if (location.nestedBlock()) {
             return unknown(location.head() + " 안에 중첩 블록(location·if 등)이 있어 서빙 여부를 정적으로 알 수 없음", at);
         }
@@ -102,46 +108,57 @@ public final class ServingControlCollector implements EvidenceCollector {
         }
         if (block.isPresent()) {
             return evidence(Effect.LOWERS, Strength.STRONG,
-                    "nginx가 접근 차단 (" + location.head() + " { " + block.get().text() + " }" + where + ")", at);
+                    "nginx가 접근 차단 (" + body(location, block.get()) + ")", at, inherited(nginx, location, block.get()));
         }
 
         Optional<Directive> proxy = location.first("proxy_pass");
         if (proxy.isPresent()) {
-            return unknown("proxy_pass(" + location.head() + where + ")로 서빙 여부를 정적으로 알 수 없음", at);
+            return unknown("proxy_pass(" + location.head() + ")로 서빙 여부를 정적으로 알 수 없음", at);
         }
         Optional<Directive> alias = location.first("alias");
         if (alias.isPresent()) {
-            return unknown("alias(" + location.head() + where + ")로 서빙 여부를 정적으로 알 수 없음", at);
+            return unknown("alias(" + location.head() + ")로 서빙 여부를 정적으로 알 수 없음", at);
         }
         Optional<Directive> other = location.first("return");
         if (other.isPresent()) {
-            return unknown(other.get().text().replace(";", "") + "(" + location.head() + where
+            return unknown(other.get().text().replace(";", "") + "(" + location.head()
                     + ")로 서빙 여부를 정적으로 알 수 없음", at);
         }
         Optional<Directive> root = nginx.effective("root", server, location);
         if (root.isPresent()) {
-            boolean inherited = location.first("root").isEmpty();
-            String body = inherited
-                    ? " { } - " + root.get().text() + "는 상위 블록(" + file + ":" + root.get().line() + ")에서 상속"
-                    : " { " + root.get().text() + " }";
             return evidence(Effect.RAISES, Strength.STRONG,
-                    "nginx가 정적 파일로 그대로 서빙 (" + location.head() + body + where + ")", at);
+                    "nginx가 정적 파일로 그대로 서빙 (" + body(location, root.get()) + ")", at,
+                    inherited(nginx, location, root.get()));
         }
-        return unknown("root가 없어(" + location.head() + where + ") 서빙 여부를 정적으로 알 수 없음", at);
+        return unknown("root가 없어(" + location.head() + ") 서빙 여부를 정적으로 알 수 없음", at);
+    }
+
+    /** "location /static/ { root …; }" 또는 상속이면 "location /static/ { } - root …;는 상위 블록에서 상속". */
+    private static String body(Location location, Directive directive) {
+        return location.directives().contains(directive)
+                ? location.head() + " { " + directive.text() + " }"
+                : location.head() + " { } - " + directive.text() + "는 상위 블록에서 상속";
+    }
+
+    /** 상위 블록에서 상속한 지시어면 그 위치를 trace 한 줄로. */
+    private static List<TraceStep> inherited(NginxConfig nginx, Location location, Directive directive) {
+        return location.directives().contains(directive) ? List.of()
+                : List.of(new TraceStep(new FileLocation(nginx.path(), directive.line()), directive.text() + " (상속)"));
     }
 
     private static boolean isClientError(String code) {
-        if (code == null || !code.matches("\\d{3}")) {
+        if (code == null || !code.matches("[0-9]{3}")) {
             return false;
         }
         return code.startsWith("4");
     }
 
     private static Evidence unknown(String summary, FileLocation location) {
-        return evidence(Effect.UNKNOWN, Strength.WEAK, summary, location);
+        return evidence(Effect.UNKNOWN, Strength.WEAK, summary, location, List.of());
     }
 
-    private static Evidence evidence(Effect effect, Strength strength, String summary, FileLocation location) {
-        return new Evidence(Axis.CONTROL, effect, strength, summary, location, ContextScope.DEPLOY, List.of());
+    private static Evidence evidence(Effect effect, Strength strength, String summary, FileLocation location,
+                                     List<TraceStep> trace) {
+        return new Evidence(Axis.CONTROL, effect, strength, summary, location, ContextScope.DEPLOY, trace);
     }
 }

@@ -1,5 +1,6 @@
 package io.layerscan.cli;
 
+import io.layerscan.LayerscanVersion;
 import io.layerscan.index.DefaultProjectIndexer;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -12,7 +13,7 @@ import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
 /** 명령줄 진입점. 옵션만 받아 ScanRunner에 넘긴다. */
-@Command(name = "layerscan", mixinStandardHelpOptions = true, version = "layerscan 0.1.0",
+@Command(name = "layerscan", mixinStandardHelpOptions = true, version = "layerscan " + LayerscanVersion.VALUE,
         description = "보안 경고마다 판단 근거를 모아 처분을 추천하는 트리아지 보조 도구",
         subcommands = LayerscanCli.ScanCommand.class)
 public final class LayerscanCli implements Runnable {
@@ -27,6 +28,8 @@ public final class LayerscanCli implements Runnable {
     static int execute(String... args) {
         return new CommandLine(new LayerscanCli())
                 // picocli 기본값은 예외 시 1인데, 1은 "CONFIRMED 있음"이므로 2로 바꾼다.
+                // --format sarif / SARIF 둘 다 받는다
+                .setCaseInsensitiveEnumValuesAllowed(true)
                 .setExecutionExceptionHandler((ex, cmd, parseResult) -> {
                     cmd.getErr().println("실행 오류: " + ex.getMessage());
                     return ScanRunner.EXIT_ERROR;
@@ -60,11 +63,24 @@ public final class LayerscanCli implements Runnable {
         @Option(names = "--import", paramLabel = "<sarif>", description = "외부 도구 SARIF 결과")
         Path importFile;
 
+        @Option(names = "--format", paramLabel = "<format>", defaultValue = "CONSOLE",
+                description = "출력 형식: console(기본) 또는 sarif (SARIF 2.1.0)")
+        OutputOptions.Format format;
+
+        @Option(names = "--plain",
+                description = "경고 목록만 출력 (처분·확신도·근거·소명 초안을 숨김). 종료 코드는 그대로")
+        boolean plain;
+
+        @Option(names = "--output", paramLabel = "<file>",
+                description = "결과를 UTF-8 파일로 쓴다 (없으면 표준 출력). console·sarif 둘 다")
+        Path output;
+
         @Override
         public Integer call() {
             ScanInputs inputs = new ScanInputs(src, deploy, nginx, target, importFile);
             // --src(소스)와 --deploy(+ --nginx)를 처리한다. --target·--import는 아직 받기만 한다.
-            return ScanRunner.standard(new DefaultProjectIndexer()).scan(inputs, System.out, System.err);
+            return ScanRunner.standard(new DefaultProjectIndexer())
+                    .scan(inputs, new OutputOptions(format, plain, output), System.out, System.err);
         }
     }
 }

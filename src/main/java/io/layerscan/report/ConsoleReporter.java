@@ -22,6 +22,34 @@ public final class ConsoleReporter {
         out.println(summary(judgments));
     }
 
+    /**
+     * {@code --plain} (연구 비교 실험 A안: 기존 SAST처럼 목록만). 경고 위치·규칙·메시지만 쓰고
+     * 처분·확신도·근거·trace·소명 초안·모듈은 쓰지 않는다. 요약 줄도 개수만. 순서는 {@link #report}와 같다.
+     */
+    public void reportPlain(List<Judgment> judgments, PrintStream out) {
+        for (Judgment judgment : judgments) {
+            out.print(formatPlain(judgment.alert()));
+            out.println();
+        }
+        out.println(plainSummary(judgments));
+    }
+
+    /** 예: "[CWE-79] XSS  a/view.jsp:9\n  CODE-002 메시지\n". CWE가 없으면 대괄호 부분을 뺀다. */
+    String formatPlain(Alert alert) {
+        StringBuilder sb = new StringBuilder();
+        if (alert.cwe() != null) {
+            sb.append('[').append(alert.cwe()).append("] ");
+        }
+        sb.append(alert.category()).append("  ").append(alert.location().display()).append('\n');
+        sb.append("  ").append(ruleOf(alert.id())).append(' ').append(alert.message()).append('\n');
+        return sb.toString();
+    }
+
+    /** 예: "경고 7건" (처분별 개수 없음). */
+    String plainSummary(List<Judgment> judgments) {
+        return "경고 " + judgments.size() + "건";
+    }
+
     /** 판단 하나를 여러 줄 문자열로 만든다. 줄 끝은 '\n'으로 통일한다. */
     String format(Judgment judgment) {
         Alert alert = judgment.alert();

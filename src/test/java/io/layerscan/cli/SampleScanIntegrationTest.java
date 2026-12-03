@@ -165,6 +165,62 @@ class SampleScanIntegrationTest {
                 .isEqualTo("경고 9건 - CONFIRMED 5, LIKELY_FALSE_POSITIVE 3, CONTROLLED_ELSEWHERE 1");
     }
 
+    /** P5-a: --plain은 같은 7건을 같은 순서로 목록만 보이고 종료 코드는 그대로 1. */
+    @Test
+    void plain은_7건_목록만_보이고_판정_단어가_없으며_종료코드_1() {
+        ByteArrayOutputStream full = new ByteArrayOutputStream();
+        ByteArrayOutputStream plain = new ByteArrayOutputStream();
+        ScanInputs inputs = new ScanInputs(ROOT, null, null, null, null);
+
+        ScanRunner.standard(new DefaultProjectIndexer()).scan(inputs,
+                new PrintStream(full, true, StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream()));
+        int code = ScanRunner.standard(new DefaultProjectIndexer()).scan(inputs,
+                new OutputOptions(OutputOptions.Format.CONSOLE, true, null),
+                new PrintStream(plain, true, StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream()));
+
+        String text = plain.toString(StandardCharsets.UTF_8);
+        assertThat(code).isEqualTo(ScanRunner.EXIT_CONFIRMED);
+        // 근거 리포트 머리 줄 "[처분 / 확신도] 카테고리 CWE  위치"와 plain 머리 줄 "[CWE] 카테고리  위치"의 위치 순서가 같다
+        List<String> fullLocations = full.toString(StandardCharsets.UTF_8).lines()
+                .filter(l -> l.matches("^\\[[A-Z_]+ / [A-Z]+] .*")).map(l -> l.split("  ")[1]).toList();
+        List<String> plainLocations = text.lines().filter(l -> l.matches("^\\[CWE-\\d+] .*"))
+                .map(l -> l.split("  ")[1]).toList();
+        assertThat(fullLocations).hasSize(7);
+        assertThat(plainLocations).containsExactlyElementsOf(fullLocations);
+        assertThat(text).contains("[CWE-79] XSS  " + VIEW_JSP + ":9\n  CODE-002 ")
+                .doesNotContain("처분").doesNotContain("근거").doesNotContain("소명")
+                .doesNotContain("CONFIRMED").doesNotContain("MEDIUM").doesNotContain("모듈");
+        String[] lines = text.strip().split("\\R");
+        assertThat(lines[lines.length - 1]).isEqualTo("경고 7건");
+    }
+
+    /** P5-a: SARIF는 legacy까지 8건, 근거 위치 정리 뒤 nginx 위치는 근거 줄에 한 번만. */
+    @Test
+    void SARIF는_legacy까지_result_8개이고_근거_리포트에는_nginx_위치가_근거_줄에_한_번만() {
+        Path legacy = ROOT.resolve("deploy/legacy");
+        ScanInputs inputs = new ScanInputs(ROOT, legacy, legacy.resolve("nginx.conf"), null, null);
+        ByteArrayOutputStream sarif = new ByteArrayOutputStream();
+        ByteArrayOutputStream full = new ByteArrayOutputStream();
+
+        int code = ScanRunner.standard(new DefaultProjectIndexer()).scan(inputs,
+                new OutputOptions(OutputOptions.Format.SARIF, false, null),
+                new PrintStream(sarif, true, StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream()));
+        ScanRunner.standard(new DefaultProjectIndexer()).scan(inputs,
+                new PrintStream(full, true, StandardCharsets.UTF_8), new PrintStream(new ByteArrayOutputStream()));
+
+        String json = sarif.toString(StandardCharsets.UTF_8);
+        assertThat(code).isEqualTo(ScanRunner.EXIT_CONFIRMED);
+        assertThat(json.split("\"ruleId\": ", -1)).hasSize(9);
+        assertThat(json.split("\"level\": \"error\"", -1)).hasSize(7);     // CONFIRMED 6
+        assertThat(json.split("\"level\": \"note\"", -1)).hasSize(3);      // LIKELY_FALSE_POSITIVE 2
+        assertThat(json).contains("\"uri\": \"deploy/legacy/static/backup_20240115.zip\"")
+                .contains("\"ruleId\": \"DEP-001\"");
+        String text = full.toString(StandardCharsets.UTF_8);
+        assertThat(text).doesNotContain("@ nginx.conf:")
+                .contains("서빙 (location /static/ { root /usr/share/nginx/html; })  @ deploy/legacy/nginx.conf:16\n")
+                .contains("(deploy/legacy/nginx.conf:16). 외부에서 내려받을 수 있다.");
+    }
+
     /**
      * P2-2b-A·B: ③ 중간 방어. 실제 색인(web.xml + 실제 BootFilterScanner로 읽은 WebConfig.java)과
      * 내장 탐지기가 만든 세트 8 경고로 확인한다.

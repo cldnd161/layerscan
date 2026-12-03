@@ -67,8 +67,7 @@ class DefenseCollectorTest {
 
         assertThat(e.effect()).isEqualTo(Effect.LOWERS);
         assertThat(e.strength()).isEqualTo(Strength.STRONG);
-        assertThat(e.summary()).isEqualTo("모듈 app에 XSS 필터 HtmlEscapeFilter 등록 ("
-                + WEB_XML.display() + "), 범위 /shop/*");
+        assertThat(e.summary()).isEqualTo("모듈 app에 XSS 필터 HtmlEscapeFilter 등록, 범위 /shop/*");
         assertThat(e.location()).isEqualTo(WEB_XML);
     }
 

@@ -51,7 +51,7 @@ class ArtifactRulesTest {
         assertThat(d.disposition()).isEqualTo(Disposition.CONTROLLED_ELSEWHERE);
         assertThat(d.confidence()).isEqualTo(Confidence.MEDIUM);
         assertThat(d.rationale())
-                .isEqualTo("nginx가 접근 차단 (X). 파일은 남아 있으나 외부에서 내려받을 수 없다. 실제 응답은 확인하지 않았다.");
+                .isEqualTo("nginx가 접근 차단 (X) (deploy/static/a.zip). 파일은 남아 있으나 외부에서 내려받을 수 없다. 실제 응답은 확인하지 않았다.");
     }
 
     @Test
@@ -63,7 +63,7 @@ class ArtifactRulesTest {
         assertThat(d.disposition()).isEqualTo(Disposition.CONFIRMED);
         assertThat(d.confidence()).isEqualTo(Confidence.MEDIUM);
         assertThat(d.rationale())
-                .isEqualTo("백업·덤프 성격의 파일 (A)이고 nginx가 정적 파일로 그대로 서빙 (B). 외부에서 내려받을 수 있다.");
+                .isEqualTo("백업·덤프 성격의 파일 (A)이고 nginx가 정적 파일로 그대로 서빙 (B) (deploy/static/a.zip). 외부에서 내려받을 수 있다.");
     }
 
     @Test

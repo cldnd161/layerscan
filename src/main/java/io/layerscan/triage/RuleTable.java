@@ -64,6 +64,27 @@ final class RuleTable {
                     .map(Evidence::summary).findFirst().orElse("");
         }
 
+        /**
+         * 요약 + 근거 위치. 예: "nginx가 접근 차단 (…) (deploy/hardened/nginx.conf:17)".
+         * 근거 요약에는 위치를 넣지 않으므로(콘솔은 근거 뒤에 위치를 따로 붙임) 소명 초안에서 위치를 붙일 때 쓴다 (12/3).
+         */
+        String summaryAt(Axis axis, Effect effect) {
+            return evidences.stream().filter(e -> e.axis() == axis && e.effect() == effect)
+                    .map(e -> e.summary() + " (" + e.location().display() + ")").findFirst().orElse("");
+        }
+
+        /**
+         * 요약 + trace 위치들. 근거 위치가 경고 파일 자체이고 다른 곳(예: nginx gzip_static 줄)을 trace에 둔 근거용.
+         * trace가 없으면 요약만.
+         */
+        String summaryWithTrace(Axis axis, Effect effect) {
+            return evidences.stream().filter(e -> e.axis() == axis && e.effect() == effect)
+                    .map(e -> e.trace().isEmpty() ? e.summary() : e.summary() + " ("
+                            + e.trace().stream().map(t -> t.location().display())
+                            .collect(java.util.stream.Collectors.joining(", ")) + ")")
+                    .findFirst().orElse("");
+        }
+
         String firstSummary(Axis axis) {
             return evidences.stream().filter(e -> e.axis() == axis)
                     .map(Evidence::summary).findFirst().orElse(axis.label() + " 근거 없음");

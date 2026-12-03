@@ -82,7 +82,7 @@ class SampleSet5ScanTest {
         assertThat(control.effect()).isEqualTo(Effect.RAISES);
         assertThat(control.strength()).isEqualTo(Strength.STRONG);
         assertThat(control.summary())
-                .isEqualTo("nginx가 정적 파일로 그대로 서빙 (location /static/ { root /usr/share/nginx/html; } @ nginx.conf:16)");
+                .isEqualTo("nginx가 정적 파일로 그대로 서빙 (location /static/ { root /usr/share/nginx/html; })");
         assertThat(control.location()).isEqualTo(new FileLocation("deploy/legacy/nginx.conf", 16));
         assertThat(zip.disposition()).isEqualTo(Disposition.CONFIRMED);
         assertThat(zip.confidence()).isEqualTo(Confidence.MEDIUM);
@@ -102,13 +102,13 @@ class SampleSet5ScanTest {
         assertThat(control.effect()).isEqualTo(Effect.LOWERS);
         assertThat(control.strength()).isEqualTo(Strength.STRONG);
         assertThat(control.summary())
-                .isEqualTo("nginx가 접근 차단 (location ~* \\.(zip|bak|sql|old|orig)$ { deny all; } @ nginx.conf:17)");
+                .isEqualTo("nginx가 접근 차단 (location ~* \\.(zip|bak|sql|old|orig)$ { deny all; })");
         assertThat(zip.disposition()).isEqualTo(Disposition.CONTROLLED_ELSEWHERE);
         assertThat(zip.confidence()).isEqualTo(Confidence.MEDIUM);
 
         Judgment gz = at(judgments, HARDENED_GZ);
         assertThat(axis(gz, Axis.OWNERSHIP).summary())
-                .isEqualTo("원본 app.js 옆의 사전 압축본 (nginx gzip_static on @ nginx.conf:11)");
+                .isEqualTo("원본 app.js 옆의 사전 압축본 (nginx gzip_static on)");
         assertThat(axis(gz, Axis.CONTROL).effect()).isEqualTo(Effect.RAISES);    // /static/로 서빙되지만
         assertThat(gz.disposition()).isEqualTo(Disposition.LIKELY_FALSE_POSITIVE);
         assertThat(gz.confidence()).isEqualTo(Confidence.HIGH);
@@ -126,6 +126,34 @@ class SampleSet5ScanTest {
                 .contains("  경고: DEP-001 (builtin:DEP-001) 압축 파일(.zip), 파일명에 backup·날짜 패턴 20240115")
                 .contains("[LIKELY_FALSE_POSITIVE / HIGH] ARTIFACT CWE-530  " + HARDENED_GZ + "\n")
                 .endsWith("경고 2건 - LIKELY_FALSE_POSITIVE 1, CONTROLLED_ELSEWHERE 1" + System.lineSeparator());
+    }
+
+    @Test
+    void 근거_위치는_콘솔_근거_줄에_한_번만_나오고_소명_초안에는_남는다() {
+        int code = scan(HARDENED, HARDENED.resolve("nginx.conf"));
+
+        String text = out.toString(StandardCharsets.UTF_8);
+        assertThat(code).isEqualTo(ScanRunner.EXIT_OK);
+        // 12/3 위치 정리 전에는 근거 요약 안에 "@ nginx.conf:17"이 한 번 더 있었다
+        assertThat(text).doesNotContain("@ nginx.conf:").doesNotContain("(nginx.conf:");
+        assertThat(text).contains("    - ⑥ 통제 위치 | 위험 내림 | 강 | 배포 환경: nginx가 접근 차단 "
+                + "(location ~* \\.(zip|bak|sql|old|orig)$ { deny all; })  @ deploy/hardened/nginx.conf:17\n");
+        assertThat(text).contains("  소명 초안: nginx가 접근 차단 (location ~* \\.(zip|bak|sql|old|orig)$ { deny all; }) "
+                + "(deploy/hardened/nginx.conf:17). 파일은 남아 있으나");
+        // gz: gzip_static 위치는 trace 한 줄과 소명 초안에
+        assertThat(text).contains("    - ⑤ 코드 소유 | 위험 내림 | 강 | 배포 환경: 원본 app.js 옆의 사전 압축본 (nginx gzip_static on)\n"
+                + "        → deploy/hardened/nginx.conf:11  gzip_static on;\n");
+        assertThat(text).contains("  소명 초안: 원본 app.js 옆의 사전 압축본 (nginx gzip_static on) "
+                + "(deploy/hardened/nginx.conf:11). 빌드 산출물로 보인다.");
+        assertThat(count(text, "deploy/hardened/nginx.conf:17")).isEqualTo(2);   // 근거 줄 1 + 소명 1
+    }
+
+    private static int count(String text, String part) {
+        int n = 0;
+        for (int i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + 1)) {
+            n++;
+        }
+        return n;
     }
 
     @Test

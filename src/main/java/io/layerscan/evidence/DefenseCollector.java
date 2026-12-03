@@ -11,6 +11,7 @@ import io.layerscan.model.Category;
 import io.layerscan.model.ContextScope;
 import io.layerscan.model.Effect;
 import io.layerscan.model.Evidence;
+import io.layerscan.model.FileLocation;
 import io.layerscan.model.Location;
 import io.layerscan.model.Strength;
 import io.layerscan.model.TraceStep;
@@ -86,8 +87,9 @@ public final class DefenseCollector implements EvidenceCollector {
                     .min(Comparator.comparing(f -> catalog.match(f.filterClass()) != DefenseCatalog.Match.QUALIFIED));
             if (covering.isPresent()) {
                 RegisteredFilter f = covering.get();
-                String registeredAt = "모듈 " + module + "에 XSS 필터 " + f.simpleClassName() + " 등록 ("
-                        + f.location().display() + "), 범위 " + patterns(f);
+                // 등록 위치는 근거 위치(f.location())로만 보인다. 소명 초안에는 규칙표가 위치를 붙인다 (12/3 위치 정리).
+                String registeredAt = "모듈 " + module + "에 XSS 필터 " + f.simpleClassName() + " 등록, 범위 "
+                        + patterns(f);
                 boolean qualified = catalog.match(f.filterClass()) == DefenseCatalog.Match.QUALIFIED;
                 boolean fits = site.context() != null && FILTER_FITS.contains(site.context());
                 if (qualified && fits) {
@@ -121,8 +123,8 @@ public final class DefenseCollector implements EvidenceCollector {
 
         if (!filters.failedInModule(module).isEmpty()) {
             return List.of(evidence(Effect.UNKNOWN, Strength.WEAK,
-                    "모듈 " + module + "의 web.xml을 읽지 못해 XSS 필터 등록을 확인할 수 없음 ("
-                            + filters.failedInModule(module).get(0).path() + ")", alert.location(), List.of()));
+                    "모듈 " + module + "의 web.xml을 읽지 못해 XSS 필터 등록을 확인할 수 없음",
+                    FileLocation.of(filters.failedInModule(module).get(0).path()), List.of()));
         }
         if (registered.stream().anyMatch(f -> f.filterClass() == null)) {
             return List.of(evidence(Effect.UNKNOWN, Strength.WEAK,

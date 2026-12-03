@@ -53,6 +53,12 @@ class SampleSet8ScanTest {
     }
 
     private static List<Judgment> judge() throws Exception {
+        ProjectIndex index = index();
+        return ScanRunner.standard(root -> index).judge(index);
+    }
+
+    /** 세트 1·8 7건이 나오는 색인 (JDK만). SampleOutputFormatTest도 쓴다. */
+    static ProjectIndex index() throws Exception {
         SourceIndex sources = new SourceIndex(List.of(), List.of(), List.of(), List.of(
                 preview("io.layerscan.sample.groupware.board.BoardController", A, 34, 36, 37, "/board/preview"),
                 preview("io.layerscan.sample.auth.AuthPreviewController", B, 13, 15, 16, "/auth/preview")),
@@ -61,9 +67,8 @@ class SampleSet8ScanTest {
                 "module-b-auth", "RequestLoggingFilter", List.of("/*"), false,
                 FilterIndex.Source.FILTER_REGISTRATION_BEAN,
                 new FileLocation("module-b-auth/src/main/java/io/layerscan/sample/auth/config/WebConfig.java", 12))));
-        ProjectIndex index = new ProjectIndex(ROOT, sources, MapperXmlIndex.scan(ROOT), new ModuleLocator(ROOT),
+        return new ProjectIndex(ROOT, sources, MapperXmlIndex.scan(ROOT), new ModuleLocator(ROOT),
                 JspIndex.scan(ROOT), filters);
-        return ScanRunner.standard(root -> index).judge(index);
     }
 
     private static Judgment at(List<Judgment> judgments, String path, int line) {

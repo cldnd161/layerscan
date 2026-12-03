@@ -43,7 +43,7 @@ public final class XssRules implements CategoryRules {
                     f -> f.has(Axis.DEFENSE, Effect.LOWERS, Strength.STRONG)
                             && f.has(Axis.INPUT_SOURCE, Effect.RAISES),
                     Disposition.LIKELY_FALSE_POSITIVE, Confidence.MEDIUM,
-                    f -> f.summary(Axis.DEFENSE, Effect.LOWERS) + ". 요청 값이 필터를 거친다. "
+                    f -> f.summaryAt(Axis.DEFENSE, Effect.LOWERS) + ". 요청 값이 필터를 거친다. "
                             + "필터 구현 내용은 확인하지 않았다 (① " + f.firstSummary(Axis.INPUT_SOURCE) + ")."),
             new Rule("3","① RAISES / STRONG, ① LOWERS 없음, ② RAISES / STRONG, ③ LOWERS 없음",
                     f -> f.has(Axis.INPUT_SOURCE, Effect.RAISES, Strength.STRONG)

@@ -23,18 +23,18 @@ public final class ArtifactRules implements CategoryRules {
             new Rule("1", "⑤ LOWERS / STRONG",
                     f -> f.has(Axis.OWNERSHIP, Effect.LOWERS, Strength.STRONG),
                     Disposition.LIKELY_FALSE_POSITIVE, Confidence.HIGH,
-                    f -> f.summary(Axis.OWNERSHIP, Effect.LOWERS) + ". 빌드 산출물로 보인다."),
+                    f -> f.summaryWithTrace(Axis.OWNERSHIP, Effect.LOWERS) + ". 빌드 산출물로 보인다."),
             new Rule("2", "⑥ LOWERS / STRONG",
                     f -> f.has(Axis.CONTROL, Effect.LOWERS, Strength.STRONG),
                     Disposition.CONTROLLED_ELSEWHERE, Confidence.MEDIUM,
-                    f -> f.summary(Axis.CONTROL, Effect.LOWERS)
+                    f -> f.summaryAt(Axis.CONTROL, Effect.LOWERS)
                             + ". 파일은 남아 있으나 외부에서 내려받을 수 없다. 실제 응답은 확인하지 않았다."),
             new Rule("3", "⑤ RAISES / STRONG, ⑥ RAISES / STRONG",
                     f -> f.has(Axis.OWNERSHIP, Effect.RAISES, Strength.STRONG)
                             && f.has(Axis.CONTROL, Effect.RAISES, Strength.STRONG),
                     Disposition.CONFIRMED, Confidence.MEDIUM,
                     f -> f.summary(Axis.OWNERSHIP, Effect.RAISES) + "이고 "
-                            + f.summary(Axis.CONTROL, Effect.RAISES) + ". 외부에서 내려받을 수 있다."),
+                            + f.summaryAt(Axis.CONTROL, Effect.RAISES) + ". 외부에서 내려받을 수 있다."),
             new Rule("4", "그 밖 (⑤ RAISES / WEAK, ⑥ UNKNOWN·WEAK 등)",
                     f -> true,
                     Disposition.NEEDS_REVIEW, Confidence.LOW,

@@ -75,7 +75,10 @@ class ArtifactEvidenceTest {
         assertThat(e.strength()).isEqualTo(Strength.STRONG);
         assertThat(e.summary()).isEqualTo("원본 app.js 옆의 사전 압축본");
         assertThat(ownership(withNginx, "js/app.js.gz").summary())
-                .isEqualTo("원본 app.js 옆의 사전 압축본 (nginx gzip_static on @ nginx.conf:2)");
+                .isEqualTo("원본 app.js 옆의 사전 압축본 (nginx gzip_static on)");
+        assertThat(ownership(withNginx, "js/app.js.gz").trace()).extracting(t -> t.location().display(), t -> t.note())
+                .containsExactly(org.assertj.core.api.Assertions.tuple("web/nginx.conf:2", "gzip_static on;"));
+        assertThat(e.trace()).isEmpty();
     }
 
     @Test
@@ -130,8 +133,10 @@ class ArtifactEvidenceTest {
 
         assertThat(deny.effect()).isEqualTo(Effect.LOWERS);
         assertThat(deny.strength()).isEqualTo(Strength.STRONG);
-        assertThat(deny.summary()).isEqualTo("nginx가 접근 차단 (location ~* \\.(zip|bak)$ { deny all; } @ nginx.conf:3)");
+        // 위치는 요약이 아니라 근거 위치에만 (12/3)
+        assertThat(deny.summary()).isEqualTo("nginx가 접근 차단 (location ~* \\.(zip|bak)$ { deny all; })");
         assertThat(deny.location()).isEqualTo(new FileLocation(CONF, 3));
+        assertThat(deny.trace()).isEmpty();
         assertThat(ret.effect()).isEqualTo(Effect.LOWERS);
         assertThat(ret.summary()).contains("{ return 404; }");
         assertThat(internal.effect()).isEqualTo(Effect.LOWERS);
@@ -147,9 +152,14 @@ class ArtifactEvidenceTest {
         assertThat(own.effect()).isEqualTo(Effect.RAISES);
         assertThat(own.strength()).isEqualTo(Strength.STRONG);
         assertThat(own.summary())
-                .isEqualTo("nginx가 정적 파일로 그대로 서빙 (location /static/ { root /usr/share/nginx/html; } @ nginx.conf:3)");
+                .isEqualTo("nginx가 정적 파일로 그대로 서빙 (location /static/ { root /usr/share/nginx/html; })");
         assertThat(inherited.effect()).isEqualTo(Effect.RAISES);
-        assertThat(inherited.summary()).contains("root /srv;는 상위 블록(nginx.conf:3)에서 상속");
+        assertThat(inherited.summary())
+                .isEqualTo("nginx가 정적 파일로 그대로 서빙 (location /static/ { } - root /srv;는 상위 블록에서 상속)");
+        // 상속한 root의 위치는 trace에
+        assertThat(inherited.location()).isEqualTo(new FileLocation(CONF, 4));
+        assertThat(inherited.trace()).extracting(t -> t.location().display(), t -> t.note())
+                .containsExactly(org.assertj.core.api.Assertions.tuple(CONF + ":3", "root /srv; (상속)"));
     }
 
     @Test
@@ -207,6 +217,8 @@ class ArtifactEvidenceTest {
         assertThat(twoServers.summary()).endsWith(" - server 블록 2개 중 첫 번째만 봄");
         assertThat(include.effect()).isEqualTo(Effect.RAISES);
         assertThat(include.strength()).isEqualTo(Strength.WEAK);
-        assertThat(include.summary()).endsWith(" - include conf.d/*.conf(nginx.conf:3)를 읽지 않음");
+        assertThat(include.summary()).endsWith(" - include conf.d/*.conf를 읽지 않음");
+        assertThat(include.trace()).extracting(t -> t.location().display())
+                .containsExactly(CONF + ":3");
     }
 }
