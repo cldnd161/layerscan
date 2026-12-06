@@ -24,7 +24,7 @@ import java.util.Map;
  *   <li>level: CONFIRMED → error, NEEDS_REVIEW → warning, 그 밖 → note. {@code plain}이면 모두 warning
  *       (level이 처분을 드러내므로).</li>
  *   <li>layerscan 고유 값은 result.properties의 {@code layerscan/…} 키에 둔다. {@code plain}이면
- *       disposition·confidence·module·rationale·evidence를 빼고 category·cwe만 남긴다.</li>
+ *       disposition·confidence·module·rationale·evidence를 빼고 alertId·category·cwe만 남긴다.</li>
  *   <li>시간·절대 경로를 넣지 않고 맵 순서를 고정해, 같은 입력이면 바이트 단위로 같은 출력이 나온다.</li>
  * </ul>
  */
@@ -109,6 +109,8 @@ public final class SarifReporter {
         result.put("locations", List.of(Map.of("physicalLocation", physicalLocation(alert.location()))));
 
         Map<String, Object> properties = new LinkedHashMap<>();
+        // 경고 id는 맨 앞에 둔다. 규칙·경로·줄만 담고 판정 정보가 없어 --plain에도 넣는다 (12/4 P5-b)
+        properties.put(PREFIX + "alertId", alert.id());
         if (!plain) {
             properties.put(PREFIX + "disposition", judgment.disposition().name());
             properties.put(PREFIX + "confidence", judgment.confidence().name());

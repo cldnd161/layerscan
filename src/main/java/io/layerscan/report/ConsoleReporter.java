@@ -17,9 +17,9 @@ public final class ConsoleReporter {
     public void report(List<Judgment> judgments, PrintStream out) {
         for (Judgment judgment : judgments) {
             out.print(format(judgment));
-            out.println();
+            Lines.blank(out);
         }
-        out.println(summary(judgments));
+        Lines.line(out, summary(judgments));
     }
 
     /**
@@ -29,9 +29,9 @@ public final class ConsoleReporter {
     public void reportPlain(List<Judgment> judgments, PrintStream out) {
         for (Judgment judgment : judgments) {
             out.print(formatPlain(judgment.alert()));
-            out.println();
+            Lines.blank(out);
         }
-        out.println(plainSummary(judgments));
+        Lines.line(out, plainSummary(judgments));
     }
 
     /** 예: "[CWE-79] XSS  a/view.jsp:9\n  CODE-002 메시지\n". CWE가 없으면 대괄호 부분을 뺀다. */

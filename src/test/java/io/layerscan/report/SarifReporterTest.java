@@ -123,6 +123,18 @@ class SarifReporterTest {
     }
 
     @Test
+    void alertId는_근거_리포트와_plain_둘_다_properties_맨_앞에_있다() {
+        for (boolean plain : new boolean[]{false, true}) {
+            String json = reporter.toJson(List.of(xss(Disposition.CONFIRMED, "a/view.jsp", 9, "module-a"), artifact()),
+                    plain);
+
+            assertThat(json.replaceAll("\\s+", ""))
+                    .contains("\"properties\":{\"layerscan/alertId\":\"CODE-002:a/view.jsp:9:5\",")
+                    .contains("\"properties\":{\"layerscan/alertId\":\"DEP-001:deploy/hardened/static/backup_20240115.zip\",");
+        }
+    }
+
+    @Test
     void 함정_외부_도구_경고와_URL_위치() {
         Alert alert = new Alert("semgrep.xss:a.jsp:3", "sarif:semgrep", Category.OTHER, null,
                 new UrlLocation("http://localhost:8080/board/view"), "외부 경고", null);

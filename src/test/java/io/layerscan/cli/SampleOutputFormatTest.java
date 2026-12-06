@@ -140,6 +140,9 @@ class SampleOutputFormatTest {
                 .doesNotContain("layerscan/rationale").doesNotContain("layerscan/evidence")
                 .doesNotContain("\"level\": \"error\"").doesNotContain("\"level\": \"note\"");
         assertThat(count(plain.out(), "\"level\": \"warning\"")).isEqualTo(7);
+        // 경고 id는 판정 정보가 없어 --plain에도 있다 (12/4 P5-b)
+        assertThat(count(plain.out(), "\"layerscan/alertId\": ")).isEqualTo(7);
+        assertThat(count(full.out(), "\"layerscan/alertId\": ")).isEqualTo(7);
         assertThat(plain.code()).isEqualTo(ScanRunner.EXIT_CONFIRMED);
     }
 
@@ -152,8 +155,8 @@ class SampleOutputFormatTest {
             assertThat(sarif.code()).isEqualTo(ScanRunner.EXIT_CONFIRMED);
             assertThat(Files.readAllBytes(sarifFile))
                     .isEqualTo(run(new OutputOptions(OutputOptions.Format.SARIF, false, null)).outBytes());
-            assertThat(sarif.out()).startsWith("색인: Java 0개").endsWith("결과 저장: " + sarifFile
-                    + System.lineSeparator());
+            assertThat(sarif.out()).startsWith("색인: Java 0개").endsWith("결과 저장: " + sarifFile + "\n")
+                    .doesNotContain("\r");
             assertThat(sarif.err()).isEmpty();
 
             Path textFile = dir.resolve("report.txt");
@@ -161,7 +164,9 @@ class SampleOutputFormatTest {
             assertThat(console.code()).isEqualTo(ScanRunner.EXIT_CONFIRMED);
             assertThat(Files.readAllBytes(textFile))
                     .isEqualTo(run(new OutputOptions(OutputOptions.Format.CONSOLE, true, null)).outBytes());
-            assertThat(console.out()).isEqualTo("결과 저장: " + textFile + System.lineSeparator());
+            assertThat(console.out()).isEqualTo("결과 저장: " + textFile + "\n");
+            // 줄 끝은 OS와 상관없이 '\n' (12/4 P5-b): 파일에도 '\r'이 없다
+            assertThat(Files.readString(textFile, StandardCharsets.UTF_8)).doesNotContain("\r").endsWith("경고 7건\n");
         } finally {
             deleteTree(dir);
         }

@@ -66,6 +66,19 @@ class LayerscanCliTest {
     }
 
     @Test
+    void eval은_샘플_정답표와_src로_종료코드_0() {
+        assertThat(LayerscanCli.execute("eval", "--truth", "samples/vuln-groupware/ground-truth.csv",
+                "--src", "samples/vuln-groupware")).isEqualTo(0);
+    }
+
+    @Test
+    void eval에_truth가_없거나_파일이_없으면_종료코드_2() {
+        assertThat(LayerscanCli.execute("eval", "--src", "samples/vuln-groupware")).isEqualTo(2);
+        assertThat(LayerscanCli.execute("eval", "--truth", "samples/vuln-groupware/no-such.csv",
+                "--src", "samples/vuln-groupware")).isEqualTo(2);
+    }
+
+    @Test
     void 모르는_format은_종료코드_2() {
         assertThat(LayerscanCli.execute("scan", "--deploy", "samples/vuln-groupware/deploy/legacy",
                 "--format", "html")).isEqualTo(2);

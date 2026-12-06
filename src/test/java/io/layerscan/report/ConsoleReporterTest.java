@@ -178,10 +178,10 @@ class ConsoleReporterTest {
 
         reporter.reportPlain(List.of(judgment), new PrintStream(bytes, true, StandardCharsets.UTF_8));
 
-        String n = System.lineSeparator();
+        // 줄 끝은 OS와 상관없이 '\n' (12/4 P5-b)
         assertThat(bytes.toString(StandardCharsets.UTF_8)).isEqualTo(
-                "[CWE-79] XSS  a/view.jsp:9\n  CODE-002 JSP가 ${param.title}를 이스케이프 없이 출력한다\n" + n
-                        + "경고 1건" + n);
+                "[CWE-79] XSS  a/view.jsp:9\n  CODE-002 JSP가 ${param.title}를 이스케이프 없이 출력한다\n\n"
+                        + "경고 1건\n");
     }
 
     @Test

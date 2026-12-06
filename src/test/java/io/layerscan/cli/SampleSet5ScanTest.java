@@ -125,7 +125,8 @@ class SampleSet5ScanTest {
                 .contains("[CONTROLLED_ELSEWHERE / MEDIUM] ARTIFACT CWE-530  " + HARDENED_ZIP + "\n")
                 .contains("  경고: DEP-001 (builtin:DEP-001) 압축 파일(.zip), 파일명에 backup·날짜 패턴 20240115")
                 .contains("[LIKELY_FALSE_POSITIVE / HIGH] ARTIFACT CWE-530  " + HARDENED_GZ + "\n")
-                .endsWith("경고 2건 - LIKELY_FALSE_POSITIVE 1, CONTROLLED_ELSEWHERE 1" + System.lineSeparator());
+                .endsWith("경고 2건 - LIKELY_FALSE_POSITIVE 1, CONTROLLED_ELSEWHERE 1\n")
+                .doesNotContain("\r");
     }
 
     @Test

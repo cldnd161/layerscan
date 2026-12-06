@@ -12,10 +12,10 @@ import picocli.CommandLine.Spec;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
-/** 명령줄 진입점. 옵션만 받아 ScanRunner에 넘긴다. */
+/** 명령줄 진입점. 옵션만 받아 ScanRunner·EvalRunner에 넘긴다. */
 @Command(name = "layerscan", mixinStandardHelpOptions = true, version = "layerscan " + LayerscanVersion.VALUE,
         description = "보안 경고마다 판단 근거를 모아 처분을 추천하는 트리아지 보조 도구",
-        subcommands = LayerscanCli.ScanCommand.class)
+        subcommands = {LayerscanCli.ScanCommand.class, LayerscanCli.EvalCommand.class})
 public final class LayerscanCli implements Runnable {
 
     @Spec
@@ -31,7 +31,8 @@ public final class LayerscanCli implements Runnable {
                 // --format sarif / SARIF 둘 다 받는다
                 .setCaseInsensitiveEnumValuesAllowed(true)
                 .setExecutionExceptionHandler((ex, cmd, parseResult) -> {
-                    cmd.getErr().println("실행 오류: " + ex.getMessage());
+                    cmd.getErr().print("실행 오류: " + ex.getMessage() + "\n");
+                    cmd.getErr().flush();
                     return ScanRunner.EXIT_ERROR;
                 })
                 .execute(args);
@@ -81,6 +82,32 @@ public final class LayerscanCli implements Runnable {
             // --src(소스)와 --deploy(+ --nginx)를 처리한다. --target·--import는 아직 받기만 한다.
             return ScanRunner.standard(new DefaultProjectIndexer())
                     .scan(inputs, new OutputOptions(format, plain, output), System.out, System.err);
+        }
+    }
+
+    @Command(name = "eval", mixinStandardHelpOptions = true,
+            description = "scan 결과를 정답표와 비교한다 (기술적 정답만, 확신도는 보지 않음).")
+    static final class EvalCommand implements Callable<Integer> {
+
+        @Option(names = "--truth", paramLabel = "<csv>", required = true, description = "정답표 CSV (ground-truth.csv)")
+        Path truth;
+
+        @Option(names = "--src", paramLabel = "<dir>", description = "소스 코드 디렉터리")
+        Path src;
+
+        @Option(names = "--deploy", paramLabel = "<dir>", description = "배포 폴더")
+        Path deploy;
+
+        @Option(names = "--nginx", paramLabel = "<conf>", description = "--deploy 폴더를 서빙하는 nginx 설정 파일")
+        Path nginx;
+
+        @Option(names = "--output", paramLabel = "<file>", description = "결과를 UTF-8 파일로 쓴다 (없으면 표준 출력)")
+        Path output;
+
+        @Override
+        public Integer call() {
+            return new EvalRunner(ScanRunner.standard(new DefaultProjectIndexer()))
+                    .eval(truth, new ScanInputs(src, deploy, nginx, null, null), output, System.out, System.err);
         }
     }
 }

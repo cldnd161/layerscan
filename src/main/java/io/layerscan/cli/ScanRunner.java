@@ -23,6 +23,7 @@ import io.layerscan.model.Disposition;
 import io.layerscan.model.Evidence;
 import io.layerscan.model.Judgment;
 import io.layerscan.report.ConsoleReporter;
+import io.layerscan.report.Lines;
 import io.layerscan.report.SarifReporter;
 import io.layerscan.triage.TriageEngine;
 
@@ -33,6 +34,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+
+import static io.layerscan.report.Lines.line;
 
 /**
  * scan 명령의 실제 흐름: 색인 → 탐지기 → 수집기 → 판단 → 출력 → 종료 코드.
@@ -92,7 +95,7 @@ public final class ScanRunner {
      */
     public int run(ScanInputs inputs, List<Alert> alerts, PrintStream out, PrintStream err) {
         if (inputs.isEmpty()) {
-            err.println(NO_INPUT);
+            line(err, NO_INPUT);
             return EXIT_ERROR;
         }
         List<Judgment> judgments = alerts.stream().map(engine::triage).toList();
@@ -115,52 +118,99 @@ public final class ScanRunner {
      *   <li>SARIF: JSON만 결과로 쓴다. 요약 줄은 결과가 표준 출력이면 표준 오류로, 파일이면 표준 출력으로 보낸다
      *       (표준 출력을 그대로 SARIF 파일로 받을 수 있게).</li>
      *   <li>{@code --output}으로 파일을 쓰면 표준 출력에 "결과 저장: <파일>"을 남긴다.</li>
+     *   <li>줄 끝은 모두 '\n'이다 (OS와 상관없이).</li>
      * </ul>
      */
     public int scan(ScanInputs inputs, OutputOptions options, PrintStream out, PrintStream err) {
-        if (inputs.isEmpty()) {
-            err.println(NO_INPUT);
+        String problem = checkInputs(inputs);
+        if (problem == null) {
+            problem = checkOutput(options.output());
+        }
+        if (problem != null) {
+            line(err, problem);
             return EXIT_ERROR;
+        }
+        Prepared prepared = prepare(inputs, err);
+        if (prepared == null) {
+            return EXIT_ERROR;
+        }
+        List<Judgment> judgments = judge(prepared.index());
+        int code = exitCodeFor(judgments);
+        List<String> notes = prepared.notes();
+        boolean sarifFormat = options.format() == OutputOptions.Format.SARIF;
+
+        if (options.output() == null) {
+            if (sarifFormat) {
+                notes.forEach(n -> line(err, n));
+            }
+            write(judgments, notes, options, out);
+            return code;
+        }
+        if (!writeFile(options.output(), dest -> write(judgments, notes, options, dest), err)) {
+            return EXIT_ERROR;
+        }
+        if (sarifFormat) {
+            notes.forEach(n -> line(out, n));
+        }
+        line(out, "결과 저장: " + options.output());
+        return code;
+    }
+
+    /** 색인 결과와 요약 줄(색인·배포). */
+    public record Prepared(ProjectIndex index, List<String> notes) {
+        public Prepared {
+            notes = List.copyOf(notes);
+        }
+    }
+
+    /** 입력 조합·파일 존재 검사 (scan·eval 공통). 문제가 없으면 null, 있으면 오류 문장. */
+    public static String checkInputs(ScanInputs inputs) {
+        if (inputs.isEmpty()) {
+            return NO_INPUT;
         }
         if (inputs.nginx() != null && inputs.deploy() == null) {
-            err.println("--nginx는 --deploy와 함께 써야 한다 (--deploy 폴더를 서빙하는 설정).");
-            return EXIT_ERROR;
+            return "--nginx는 --deploy와 함께 써야 한다 (--deploy 폴더를 서빙하는 설정).";
         }
         if (inputs.src() == null && inputs.deploy() == null) {
-            err.println(NO_SCAN_INPUT);
-            return EXIT_ERROR;
+            return NO_SCAN_INPUT;
         }
         if (inputs.src() != null && !Files.isDirectory(inputs.src())) {
-            err.println("--src 폴더가 없다: " + inputs.src());
-            return EXIT_ERROR;
+            return "--src 폴더가 없다: " + inputs.src();
         }
         if (inputs.deploy() != null && !Files.isDirectory(inputs.deploy())) {
-            err.println("--deploy 폴더가 없다: " + inputs.deploy());
-            return EXIT_ERROR;
+            return "--deploy 폴더가 없다: " + inputs.deploy();
         }
         if (inputs.nginx() != null && !Files.isRegularFile(inputs.nginx())) {
-            err.println("--nginx 파일이 없다: " + inputs.nginx());
-            return EXIT_ERROR;
+            return "--nginx 파일이 없다: " + inputs.nginx();
         }
+        return null;
+    }
 
-        if (options.output() != null && Files.isDirectory(options.output())) {
-            err.println("--output은 파일이어야 한다 (폴더가 주어짐): " + options.output());
-            return EXIT_ERROR;
+    /** {@code --output} 검사. 없거나 파일이면 null. */
+    public static String checkOutput(Path output) {
+        if (output != null && Files.isDirectory(output)) {
+            return "--output은 파일이어야 한다 (폴더가 주어짐): " + output;
         }
+        return null;
+    }
 
-        // 색인·배포 요약 줄. 형식에 따라 보낼 곳이 달라 모아 두었다가 쓴다.
+    /**
+     * 색인을 만든다 (scan·eval 공통). 입력 검사는 {@link #checkInputs}로 먼저 한다.
+     * 실패하면 err에 이유를 쓰고 null.
+     */
+    public Prepared prepare(ScanInputs inputs, PrintStream err) {
         List<String> notes = new ArrayList<>();
         ProjectIndex index = null;
         if (inputs.src() != null) {
             if (indexer == null) {
-                err.println("색인기가 설정되지 않았다.");
-                return EXIT_ERROR;
+                line(err, "색인기가 설정되지 않았다.");
+                return null;
             }
             try {
                 index = indexer.index(inputs.src());
             } catch (IOException e) {
-                err.println("소스를 읽지 못했다: " + e.getMessage());
-                return EXIT_ERROR;
+                line(err, "소스를 읽지 못했다: " + e.getMessage());
+                return null;
             }
             notes.add(indexSummary(index));
         }
@@ -169,8 +219,8 @@ public final class ScanRunner {
             try {
                 deploy = DeployIndex.scan(inputs.deploy(), inputs.src());
             } catch (IOException e) {
-                err.println("배포 폴더를 읽지 못했다: " + e.getMessage());
-                return EXIT_ERROR;
+                line(err, "배포 폴더를 읽지 못했다: " + e.getMessage());
+                return null;
             }
             if (inputs.nginx() != null) {
                 deploy = deploy.withNginx(NginxConfParser.parse(inputs.nginx(),
@@ -179,37 +229,30 @@ public final class ScanRunner {
             index = index == null ? ProjectIndex.deployOnly(deploy) : index.withDeploy(deploy);
             notes.add(deploySummary(deploy));
         }
-        List<Judgment> judgments = judge(index);
-        int code = exitCodeFor(judgments);
+        return new Prepared(index, notes);
+    }
 
-        if (options.output() == null) {
-            if (options.format() == OutputOptions.Format.SARIF) {
-                notes.forEach(err::println);
-            }
-            write(judgments, notes, options, out);
-            return code;
-        }
+    /**
+     * 결과 파일을 UTF-8로 쓴다 (없는 상위 폴더는 만든다). 실패하면 err에 이유를 쓰고 false.
+     * scan·eval의 {@code --output}이 같이 쓴다.
+     */
+    public static boolean writeFile(Path output, java.util.function.Consumer<PrintStream> body, PrintStream err) {
         try {
-            Path parent = options.output().toAbsolutePath().getParent();
+            Path parent = output.toAbsolutePath().getParent();
             if (parent != null) {
                 Files.createDirectories(parent);
             }
-            try (PrintStream file = new PrintStream(Files.newOutputStream(options.output()), false,
-                    StandardCharsets.UTF_8)) {
-                write(judgments, notes, options, file);
+            try (PrintStream file = new PrintStream(Files.newOutputStream(output), false, StandardCharsets.UTF_8)) {
+                body.accept(file);
                 if (file.checkError()) {
                     throw new IOException("쓰기 실패");
                 }
             }
+            return true;
         } catch (IOException e) {
-            err.println("결과 파일을 쓰지 못했다: " + options.output() + " (" + e.getMessage() + ")");
-            return EXIT_ERROR;
+            line(err, "결과 파일을 쓰지 못했다: " + output + " (" + e.getMessage() + ")");
+            return false;
         }
-        if (options.format() == OutputOptions.Format.SARIF) {
-            notes.forEach(out::println);
-        }
-        out.println("결과 저장: " + options.output());
-        return code;
     }
 
     /** 결과 본문을 쓴다. 콘솔이면 요약 줄 + 빈 줄 + 리포트(--plain이면 목록만), SARIF면 JSON만. */
@@ -218,13 +261,14 @@ public final class ScanRunner {
             sarif.report(judgments, options.plain(), dest);
             return;
         }
-        notes.forEach(dest::println);
-        dest.println();
+        notes.forEach(n -> line(dest, n));
+        Lines.blank(dest);
         if (options.plain()) {
             reporter.reportPlain(judgments, dest);
         } else {
             reporter.report(judgments, dest);
         }
+        dest.flush();
     }
 
     /** 색인 하나에 탐지기 → 수집기 → 판단을 돌린다. */
