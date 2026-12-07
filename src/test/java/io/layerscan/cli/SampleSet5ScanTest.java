@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 세트 5 DEP-001 (P3): 실제 배포 폴더·nginx.conf로 scan을 돌린다 (JDK만).
- * 소스 색인(JavaParser)은 비워 두므로 기존 7건은 나오지 않는다. 7건 + DEP는 집의 SampleScanIntegrationTest가 본다.
+ * 소스 색인(JavaParser)은 비워 두므로 기존 7건은 나오지 않는다. 7건 + DEP는 실제 색인을 쓰는 SampleScanIntegrationTest가 본다.
  */
 class SampleSet5ScanTest {
 

@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * P2-1·P2-2a 완료 기준: 샘플 앱 세트 1의 ${} 두 곳과 세트 2 JSP 세 곳이 정답표대로 판정된다 (집 PC에서 확인).
+ * P2-1·P2-2a 완료 기준: 샘플 앱 세트 1의 ${} 두 곳과 세트 2 JSP 세 곳이 정답표대로 판정된다 (JavaParser 필요).
  *
  * <p>module-a-mvc를 빌드한 적이 있으면 build/resources/main/mapper/에 Mapper XML 복사본이 있어 경고가 더 나온다.
  * 그 경고들은 ⑤ 코드 소유로 NOT_OWN_CODE여야 한다.</p>

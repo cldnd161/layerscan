@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * eval을 실제 색인(JavaParser)으로 돌린다 (12/4 P5-b, 집). 회사에서는 손 색인으로 같은 값을 SampleEvalTest가 본다.
+ * eval을 실제 색인(JavaParser)으로 돌린다 (12/4 P5-b). JavaParser 없이 도는 SampleEvalTest는 손 색인으로 같은 값을 본다.
  * README "Evaluation" 표의 출처다.
  */
 class EvalIntegrationTest {

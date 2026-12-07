@@ -10,7 +10,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-/** FilterRegistrationBean 등록 읽기 (JavaParser — 집 PC에서 확인). */
+/** FilterRegistrationBean 등록 읽기 (JavaParser 필요). */
 class BootFilterScannerTest {
 
     private static final Path ROOT = Path.of("src/test/resources/fixtures/boot-filters");

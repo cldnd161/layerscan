@@ -20,7 +20,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** CODE-002 (Java @ResponseBody). 핸들러 색인을 손으로 짜서 본다 (실제 추출은 HandlerIndexTest, 집). */
+/** CODE-002 (Java @ResponseBody). 핸들러 색인을 손으로 짜서 본다 (실제 추출은 HandlerIndexTest, JavaParser 필요). */
 class ResponseBodyOutputDetectorTest {
 
     private static final String FILE = "app/src/main/java/demo/web/ItemController.java";

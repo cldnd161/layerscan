@@ -55,7 +55,7 @@ set_id,variant,file,line,rule_hint,category,cwe,expected,decisive_axis,note
 - 참가자에게는 `module-a-mvc/`, `module-b-auth/`, `deploy/` 소스만 준다. **이 README와 `ground-truth.csv`는 빼야 한다.** 코드 안에는 정답을 암시하는 주석이나 이름을 두지 않는다.
 - `deploy/legacy`, `deploy/hardened`는 배포 환경 이름이지만 판단을 암시할 수 있다. 실험 자료에서는 **`deploy-a`, `deploy-b`처럼 중립적인 이름으로 바꿔서** 준다 (바꿀 때 `docker-compose.yml`의 경로·서비스 이름과 정답표 `file` 칸도 같이 바꾼다).
 
-## 빌드와 실행 (집 PC)
+## 빌드와 실행
 두 모듈은 layerscan 본 빌드에 포함되지 않는 독립 Gradle 프로젝트다. layerscan 저장소 루트에서 실행한다.
 
 ```

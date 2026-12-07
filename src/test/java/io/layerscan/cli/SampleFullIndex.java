@@ -29,7 +29,7 @@ import java.util.Set;
  *
  * <p>JavaParser가 만들어야 할 부분(세트 1의 Controller → Service → Mapper 호출 2단계, 세트 8의 두 preview 핸들러)만
  * 샘플 원문 그대로 손으로 짜고, Mapper XML·JSP·web.xml은 실제 파일을 읽는다. 모듈 B의 FilterRegistrationBean은
- * WebConfig.java 그대로다. 실제 색인으로 보는 확인은 집의 SampleScanIntegrationTest·EvalIntegrationTest가 한다.</p>
+ * WebConfig.java 그대로다. 실제 색인으로 보는 확인은 실제 색인을 쓰는 SampleScanIntegrationTest·EvalIntegrationTest가 한다.</p>
  */
 final class SampleFullIndex {
 

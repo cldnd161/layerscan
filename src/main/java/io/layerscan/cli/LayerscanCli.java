@@ -2,6 +2,7 @@ package io.layerscan.cli;
 
 import io.layerscan.LayerscanVersion;
 import io.layerscan.index.DefaultProjectIndexer;
+import io.layerscan.report.Lines;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Model.CommandSpec;
@@ -26,16 +27,26 @@ public final class LayerscanCli implements Runnable {
     }
 
     static int execute(String... args) {
-        return new CommandLine(new LayerscanCli())
-                // picocli 기본값은 예외 시 1인데, 1은 "CONFIRMED 있음"이므로 2로 바꾼다.
+        CommandLine cli = new CommandLine(new LayerscanCli())
+                // 도움말·사용법 오류도 본 출력(System.out·System.err)과 같은 스트림·문자셋, 줄 끝 '\n'으로 쓴다.
+                // JDK 19 이후 System.out은 stdout.encoding(예: MS949)으로 쓰는데 Charset.defaultCharset()는 UTF-8이라,
+                // 기본 문자셋 작성기로 쓰면 한국어 Windows 콘솔에서 한글이 깨진다 (12/7 P5-c).
+                // 하위 명령은 생성자에서 이미 등록됐으므로 함께 적용된다.
+                .setOut(Lines.writer(System.out))
+                .setErr(Lines.writer(System.err))
                 // --format sarif / SARIF 둘 다 받는다
                 .setCaseInsensitiveEnumValuesAllowed(true)
+                // picocli 기본값은 예외 시 1인데, 1은 "CONFIRMED 있음"이므로 2로 바꾼다.
                 .setExecutionExceptionHandler((ex, cmd, parseResult) -> {
                     cmd.getErr().print("실행 오류: " + ex.getMessage() + "\n");
                     cmd.getErr().flush();
                     return ScanRunner.EXIT_ERROR;
-                })
-                .execute(args);
+                });
+        int code = cli.execute(args);
+        // print로 쓴 도움말이 작성기 버퍼에 남지 않게 한다 (main은 바로 System.exit)
+        cli.getOut().flush();
+        cli.getErr().flush();
+        return code;
     }
 
     @Override
@@ -58,10 +69,10 @@ public final class LayerscanCli implements Runnable {
         @Option(names = "--nginx", paramLabel = "<conf>", description = "--deploy 폴더를 서빙하는 nginx 설정 파일")
         Path nginx;
 
-        @Option(names = "--target", paramLabel = "<url>", description = "실행 중인 샘플 앱 주소 (localhost만)")
+        @Option(names = "--target", paramLabel = "<url>", description = "실행 중인 샘플 앱 주소 (localhost만) (0.1.0에서는 지원하지 않음)")
         String target;
 
-        @Option(names = "--import", paramLabel = "<sarif>", description = "외부 도구 SARIF 결과")
+        @Option(names = "--import", paramLabel = "<sarif>", description = "외부 도구 SARIF 결과 (0.1.0에서는 지원하지 않음)")
         Path importFile;
 
         @Option(names = "--format", paramLabel = "<format>", defaultValue = "CONSOLE",

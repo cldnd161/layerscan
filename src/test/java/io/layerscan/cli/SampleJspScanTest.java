@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * P2-2a 완료 기준의 JSP 부분: 샘플 앱의 실제 JSP에 JSP 색인 → CODE-002 → ①② 수집기 → 규칙을 돌린다.
- * Java 색인(JavaParser)은 쓰지 않으므로 회사 PC에서도 돈다. 전체 scan은 SampleScanIntegrationTest(집)에서 본다.
+ * Java 색인(JavaParser)은 쓰지 않으므로 JavaParser 없이도 돈다. 전체 scan은 SampleScanIntegrationTest(실제 색인)에서 본다.
  */
 class SampleJspScanTest {
 

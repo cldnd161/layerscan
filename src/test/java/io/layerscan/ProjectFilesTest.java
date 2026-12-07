@@ -20,6 +20,19 @@ class ProjectFilesTest {
     }
 
     @Test
+    void 공개판은_SNAPSHOT이_아니고_LICENSE는_MIT이며_README가_가리킨다() throws Exception {
+        List<String> license = Files.readAllLines(Path.of("LICENSE"), StandardCharsets.UTF_8);
+        String readme = Files.readString(Path.of("README.md"), StandardCharsets.UTF_8);
+
+        assertThat(LayerscanVersion.VALUE).isEqualTo("0.1.0");
+        assertThat(license.get(0)).isEqualTo("MIT License");
+        assertThat(license.get(2)).isEqualTo("Copyright (c) 2026 Chi Woong Lee");
+        assertThat(readme).contains("MIT. See [LICENSE](LICENSE).").doesNotContain("TBD");
+        // 함정: 줄 끝이 CRLF면 .gitattributes(eol=lf)와 어긋난다
+        assertThat(Files.readString(Path.of("LICENSE"), StandardCharsets.UTF_8)).doesNotContain("\r");
+    }
+
+    @Test
     void gitattributes가_있고_배포_샘플의_zip_gz는_binary다() throws Exception {
         List<String> lines = Files.readAllLines(Path.of(".gitattributes"), StandardCharsets.UTF_8);
 

@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * README가 실제 출력과 어긋나지 않는지 본다 (12/4 P5-b). 소스 색인은 {@link SampleFullIndex}.
- * 집에서는 실제 JavaParser 색인으로 같은 결과가 나와야 한다 (EvalIntegrationTest).
+ * 실제 JavaParser 색인으로도 같은 결과가 나와야 한다 (EvalIntegrationTest).
  */
 class ReadmeSyncTest {
 

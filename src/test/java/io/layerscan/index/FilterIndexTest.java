@@ -72,7 +72,7 @@ class FilterIndexTest {
 
     @Test
     void Servlet_2_3_DOCTYPE이_있는_레거시_web_xml도_정상_색인한다() throws Exception {
-        // 외부 DTD(http://java.sun.com/...)를 읽으려 했다면 회사·오프라인 환경에서 실패 목록에 들어간다
+        // 외부 DTD(http://java.sun.com/...)를 읽으려 했다면 오프라인·외부 접속이 막힌 환경에서 실패 목록에 들어간다
         FilterIndex index = FilterIndex.scanWebXml(ROOT);
 
         assertThat(index.failedInModule("servlet23")).isEmpty();

@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>JavaParser가 필요한 핸들러 색인만 손으로 짠다: 두 preview 메서드 원문(BoardController.java 34~38,
  * AuthPreviewController.java 13~17)에서 JavaSourceIndexer가 만들어야 할 값 그대로다. Mapper XML·JSP·web.xml은 실제 파일,
  * 모듈 B의 FilterRegistrationBean은 WebConfig.java 그대로 손으로 만든다. 실제 색인으로 보는 확인은
- * SampleScanIntegrationTest(집)에서 한다.</p>
+ * SampleScanIntegrationTest(실제 색인)에서 한다.</p>
  */
 class SampleSet8ScanTest {
 

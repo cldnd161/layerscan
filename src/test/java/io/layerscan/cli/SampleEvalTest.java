@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * eval을 샘플 정답표로 돌린다 (12/4 P5-b, JDK만). 소스 색인은 {@link SampleFullIndex}(세트 1·2·8 7건이 나오는 손 색인),
- * 배포 폴더와 nginx.conf·Mapper XML·JSP·web.xml은 실제 파일. 실제 JavaParser 색인으로는 집의 EvalIntegrationTest가 본다.
+ * 배포 폴더와 nginx.conf·Mapper XML·JSP·web.xml은 실제 파일. 실제 JavaParser 색인으로는 실제 색인을 쓰는 EvalIntegrationTest가 본다.
  */
 class SampleEvalTest {
 

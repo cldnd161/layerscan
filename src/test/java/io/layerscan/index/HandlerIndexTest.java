@@ -12,7 +12,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** JavaSourceIndexer의 핸들러 정보(요청 경로·응답 본문·produces·return 문)와 CODE-002 Java 탐지 (집 PC에서 확인). */
+/** JavaSourceIndexer의 핸들러 정보(요청 경로·응답 본문·produces·return 문)와 CODE-002 Java 탐지 (JavaParser 필요). */
 class HandlerIndexTest {
 
     private static final Path ROOT = Path.of("src/test/resources/fixtures/handlers");

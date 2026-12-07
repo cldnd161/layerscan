@@ -6,7 +6,7 @@ package io.layerscan;
  */
 public final class LayerscanVersion {
 
-    public static final String VALUE = "0.1.0-SNAPSHOT";
+    public static final String VALUE = "0.1.0";
 
     private LayerscanVersion() {
     }

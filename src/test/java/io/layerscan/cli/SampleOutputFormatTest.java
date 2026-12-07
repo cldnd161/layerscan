@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 출력 형식 (12/3 P5-a): 세트 1·8 7건(SampleSet8ScanTest 색인, JDK만)으로 근거 리포트·{@code --plain}·SARIF·{@code --output}을 비교한다.
- * 실제 JavaParser 색인으로 보는 확인은 SampleScanIntegrationTest·LayerscanCliTest(집)에서 한다.
+ * 실제 JavaParser 색인으로 보는 확인은 SampleScanIntegrationTest·LayerscanCliTest(JavaParser 필요)에서 한다.
  */
 class SampleOutputFormatTest {
 

@@ -18,7 +18,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 축 ① 입력 출처를 실제 소스(픽스처 프로젝트)로 확인한다. JavaParser가 필요하므로 집 PC에서 돈다.
+ * 축 ① 입력 출처를 실제 소스(픽스처 프로젝트)로 확인한다. JavaParser가 필요하므로 JavaParser가 있는 환경에서 돈다.
  * 손으로 짠 색인으로 분류 규칙만 보는 테스트는 InputSourceCollectorTest다.
  */
 class InputSourceFixtureTest {

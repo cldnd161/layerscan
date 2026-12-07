@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>모듈 A의 필터는 샘플 앱의 실제 web.xml을 읽는다(JDK). 모듈 B의 FilterRegistrationBean은 JavaParser가 필요해서
  * 여기서는 WebConfig.java 12~14행에 적힌 그대로(setFilter(new RequestLoggingFilter()), addUrlPatterns("/*"))
- * 손으로 만든다. 실제 BootFilterScanner로 읽는 확인은 SampleScanIntegrationTest(집)에서 한다.</p>
+ * 손으로 만든다. 실제 BootFilterScanner로 읽는 확인은 SampleScanIntegrationTest(실제 색인)에서 한다.</p>
  */
 class SampleSet8DefenseTest {
 

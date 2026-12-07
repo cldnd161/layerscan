@@ -10,7 +10,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** JavaParser로 픽스처 프로젝트를 실제로 읽는다 (집 PC에서 확인). */
+/** JavaParser로 픽스처 프로젝트를 실제로 읽는다 (JavaParser 필요). */
 class JavaSourceIndexerTest {
 
     private static final Path ROOT = Path.of("src/test/resources/fixtures/sqli-project");

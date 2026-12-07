@@ -193,7 +193,7 @@ When evidence is missing, layerscan says `NEEDS_REVIEW` instead of guessing. The
 - nginx: `include`d files, nested `location`/`if` blocks, multiple `server` blocks, `alias`, `try_files`/`map`/variables and server-level `return` are not evaluated. When no `location` matches, the result is `UNKNOWN`.
 - The deploy folder is assumed to be the document root; the nginx `root` path is not checked against it.
 - `.gz` files next to their originals are recognized by name and location only; contents are not compared.
-- No live response check (the RUN layer is not implemented), so deploy dispositions are at most `MEDIUM` confidence.
+- No live response check (the RUN layer is not implemented), so `CONFIRMED` and `CONTROLLED_ELSEWHERE` deploy dispositions are at most `MEDIUM` confidence.
 
 **Output**
 - Console messages and rationale drafts are in Korean; Korean particle agreement in drafts is not handled.
@@ -215,4 +215,4 @@ layerscan will be used in a small comparison study of how evidence changes devel
 
 ## License
 
-TBD
+MIT. See [LICENSE](LICENSE).
